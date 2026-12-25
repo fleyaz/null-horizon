@@ -23,8 +23,15 @@ const PIVOT = new THREE.Vector3(0, 0.6, 0);
 const REFERENCE_ASPECT = 16 / 9;
 // Critically damped smoothing time (seconds): slow start, quick middle, soft settle.
 const SMOOTH_TIME = 0.5;
-// Lateral tangent shift for ARCHIVE so the focused shard sits near the right third.
+// ARCHIVE anchor in the stele's local frame (local +Z = engraved face normal,
+// local +X = tangent for the right-third composition, local +Y = up).
 const ARCHIVE_TANGENT_OFFSET = 0.4;
+const ARCHIVE_LOCKED_CAMERA_LOCAL = new THREE.Vector3(
+  -ARCHIVE_TANGENT_OFFSET,
+  0.35,
+  2.45
+);
+const ARCHIVE_LOCKED_LOOK_LOCAL = new THREE.Vector3(-ARCHIVE_TANGENT_OFFSET, 0, 0);
 
 class DampedChannel {
   value: number;
@@ -99,8 +106,7 @@ export function createCameraDirector(
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
   const shardWorldPos = new THREE.Vector3();
-  const radial = new THREE.Vector3();
-  const tangent = new THREE.Vector3();
+  const shardWorldQuat = new THREE.Quaternion();
 
   // Pointer parallax state
   let pointerX = 0;
@@ -136,20 +142,16 @@ export function createCameraDirector(
       if (
         preset === 'ARCHIVE' &&
         activeExhibitId &&
-        shards.getShardWorldPosition(activeExhibitId, shardWorldPos)
+        shards.getShardFocusFrame(activeExhibitId, shardWorldPos, shardWorldQuat)
       ) {
-        radial.set(shardWorldPos.x, 0, shardWorldPos.z);
-        if (radial.lengthSq() < 1e-6) radial.set(0, 0, 1);
-        radial.normalize();
-        tangent.set(radial.z, 0, -radial.x);
         targetPos
-          .copy(shardWorldPos)
-          .addScaledVector(radial, 2.45)
-          .addScaledVector(tangent, -ARCHIVE_TANGENT_OFFSET);
-        targetPos.y += 0.35;
+          .copy(ARCHIVE_LOCKED_CAMERA_LOCAL)
+          .applyQuaternion(shardWorldQuat)
+          .add(shardWorldPos);
         targetLook
-          .copy(shardWorldPos)
-          .addScaledVector(tangent, -ARCHIVE_TANGENT_OFFSET);
+          .copy(ARCHIVE_LOCKED_LOOK_LOCAL)
+          .applyQuaternion(shardWorldQuat)
+          .add(shardWorldPos);
       } else {
         targetPos.set(...presetCfg.position);
         targetLook.set(...presetCfg.target);

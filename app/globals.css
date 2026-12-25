@@ -31,3 +31,12 @@ body {
   background: rgba(125, 211, 252, 0.25);
   color: var(--foreground);
 }
+
+.stele-formula .katex-display {
+  margin: 0;
+}
+
+.stele-formula .katex {
+  color: inherit;
+  text-shadow: 0 0 22px rgba(3, 5, 8, 0.85);
+}

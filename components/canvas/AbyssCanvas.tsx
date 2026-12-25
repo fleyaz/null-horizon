@@ -62,7 +62,7 @@ export default function AbyssCanvas() {
     const well = createAbyssWell(config);
     const backdrop = createFractalBackdrop(config);
     const morph = createMorphManifold(config, isLowPower);
-    const shards = createKnowledgeShards(config);
+    const shards = createKnowledgeShards(config, isLowPower);
     const atmosphere = createAtmosphere(config, isLowPower);
     const cosmos = createDistantCosmos(config, isLowPower);
 
