@@ -15,6 +15,7 @@ export interface CameraDirectorHandle {
     reducedMotion: boolean
   ) => number;
   setPointerNDC: (nx: number, ny: number) => void;
+  isTransitioning: () => boolean;
 }
 
 // Scene pivot that camera moves arc around when switching presets.
@@ -108,6 +109,8 @@ export function createCameraDirector(
   const shardWorldPos = new THREE.Vector3();
   const shardWorldQuat = new THREE.Quaternion();
 
+  let transitioning = false;
+
   // Pointer parallax state
   let pointerX = 0;
   let pointerY = 0;
@@ -125,6 +128,7 @@ export function createCameraDirector(
       pointerX = THREE.MathUtils.clamp(nx, -1, 1);
       pointerY = THREE.MathUtils.clamp(ny, -1, 1);
     },
+    isTransitioning: () => transitioning,
     update: (
       dt,
       preset,
@@ -177,12 +181,10 @@ export function createCameraDirector(
       channels.targetX.step(targetLook.x, clampedDt, immediate);
       channels.targetY.step(targetLook.y, clampedDt, immediate);
       channels.targetZ.step(targetLook.z, clampedDt, immediate);
-      channels.fov.step(
-        effectiveFov(presetCfg.fov, camera.aspect),
-        clampedDt,
-        immediate
-      );
-      channels.roll.step(presetCfg.roll ?? 0, clampedDt, immediate);
+      const desiredFov = effectiveFov(presetCfg.fov, camera.aspect);
+      const desiredRoll = presetCfg.roll ?? 0;
+      channels.fov.step(desiredFov, clampedDt, immediate);
+      channels.roll.step(desiredRoll, clampedDt, immediate);
 
       const sinPolar = Math.sin(channels.polar.value);
       currentPos.set(
@@ -195,6 +197,13 @@ export function createCameraDirector(
         channels.targetY.value,
         channels.targetZ.value
       );
+
+      transitioning =
+        !immediate &&
+        (currentPos.distanceTo(targetPos) > 0.3 ||
+          currentTarget.distanceTo(targetLook) > 0.25 ||
+          Math.abs(channels.fov.value - desiredFov) > 0.6 ||
+          Math.abs(channels.roll.value - desiredRoll) > 0.6);
 
       const targetMorph = morphOverride !== null ? morphOverride : presetCfg.morph;
       const morphDamp = reducedMotion ? 1 : 1 - Math.exp(-3.4 * clampedDt);

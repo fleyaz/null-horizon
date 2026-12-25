@@ -18,7 +18,8 @@ export interface KnowledgeShardsHandle {
     hoveredId: ExhibitId | null,
     activeId: ExhibitId | null,
     config: SceneConfig,
-    reducedMotion: boolean
+    reducedMotion: boolean,
+    transitioning?: boolean
   ) => void;
   dispose: () => void;
 }
@@ -477,8 +478,18 @@ function drawMotifLayer(
   ctx.restore();
 }
 
+interface EngravingTier {
+  width: number;
+  height: number;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+  staticCanvas: HTMLCanvasElement;
+  texture: THREE.CanvasTexture;
+}
+
 interface ShardNode {
   id: ExhibitId;
+  exhibit: Exhibit;
   pivot: THREE.Group;
   tiltGroup: THREE.Group;
   basePos: THREE.Vector3;
@@ -490,7 +501,10 @@ interface ShardNode {
   lift: number;
   liftVel: number;
   frameMat: THREE.MeshBasicMaterial;
-  draw: (time: number) => void;
+  material: THREE.MeshStandardMaterial;
+  idleTier: EngravingTier;
+  activeTier: EngravingTier | null;
+  currentTier: EngravingTier;
   lastDrawAt: number;
 }
 
@@ -505,9 +519,42 @@ export function createKnowledgeShards(
   const disposables: { dispose: () => void }[] = [];
 
   const nodes: ShardNode[] = [];
-  const canvasWidth = isLowPower ? 112 : 192;
-  const canvasHeight = isLowPower ? 168 : 288;
-  const nodeDrawInterval = isLowPower ? 1 / 4 : 1 / 10;
+  const idleWidth = isLowPower ? 112 : 192;
+  const idleHeight = isLowPower ? 168 : 288;
+  const activeWidth = isLowPower ? 168 : 384;
+  const activeHeight = isLowPower ? 252 : 576;
+  const idleInterval = isLowPower ? 1 / 4 : 1 / 10;
+  const activeInterval = isLowPower ? 1 / 3 : 1 / 8;
+
+  const makeTier = (exhibit: Exhibit, width: number, height: number): EngravingTier => {
+    const staticCanvas = document.createElement('canvas');
+    staticCanvas.width = width;
+    staticCanvas.height = height;
+    const staticCtx = staticCanvas.getContext('2d');
+    if (staticCtx) {
+      drawStaticLayer(staticCtx, width, height, exhibit, config.palette);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    disposables.push(texture);
+    return { width, height, canvas, ctx, staticCanvas, texture };
+  };
+
+  const drawTier = (tier: EngravingTier, exhibit: Exhibit, time: number) => {
+    const ctx = tier.ctx;
+    if (!ctx) return;
+    ctx.drawImage(tier.staticCanvas, 0, 0);
+    drawMotifLayer(ctx, tier.width, tier.height, exhibit, time, config.palette, isLowPower);
+    tier.texture.needsUpdate = true;
+  };
 
   SHARD_IDS.forEach((id, i) => {
     const exhibit = EXHIBIT_MAP.get(id);
@@ -531,55 +578,44 @@ export function createKnowledgeShards(
     const slabGeo = new THREE.ExtrudeGeometry(shape, {
       depth: 0.07,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 1,
+      bevelThickness: 0.013,
+      bevelSize: 0.013,
+      bevelSegments: 2,
       curveSegments: 1,
       steps: 1,
     });
     slabGeo.translate(0, 0, -0.035);
     remapUVs(slabGeo);
-    const frameGeo = new THREE.EdgesGeometry(slabGeo, 28);
+    const frameGeo = new THREE.EdgesGeometry(slabGeo, 24);
     disposables.push(slabGeo, frameGeo);
 
-    // Static etching layer rendered once per shard and blitted beneath the live motif
-    const staticCanvas = document.createElement('canvas');
-    staticCanvas.width = canvasWidth;
-    staticCanvas.height = canvasHeight;
-    const staticCtx = staticCanvas.getContext('2d');
-    if (staticCtx) {
-      drawStaticLayer(staticCtx, canvasWidth, canvasHeight, exhibit, config.palette);
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = canvasWidth;
-    canvas.height = canvasHeight;
-    const ctx = canvas.getContext('2d');
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    disposables.push(texture);
-
-    const draw = (time: number) => {
-      if (!ctx) return;
-      ctx.drawImage(staticCanvas, 0, 0);
-      drawMotifLayer(ctx, canvasWidth, canvasHeight, exhibit, time, config.palette, isLowPower);
-      texture.needsUpdate = true;
-    };
-    draw(0);
+    const idleTier = makeTier(exhibit, idleWidth, idleHeight);
+    drawTier(idleTier, exhibit, 0);
 
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#ffffff'),
-      map: texture,
+      map: idleTier.texture,
       emissive: new THREE.Color('#ffffff'),
-      emissiveMap: texture,
+      emissiveMap: idleTier.texture,
       emissiveIntensity: 0.85,
       roughness: 0.38,
       metalness: 0.35,
       side: THREE.DoubleSide,
     });
+    const rimColor = new THREE.Color(config.palette.signal);
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSteleRimColor = { value: rimColor };
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform vec3 uSteleRimColor;'
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          '#include <normal_fragment_begin>\n  float steleRim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);\n  totalEmissiveRadiance += uSteleRimColor * steleRim * 0.55;'
+        );
+    };
+    mat.customProgramCacheKey = () => 'stele-rim-v1';
     disposables.push(mat);
 
     const tiltGroup = new THREE.Group();
@@ -603,6 +639,7 @@ export function createKnowledgeShards(
     group.add(pivot);
     nodes.push({
       id,
+      exhibit,
       pivot,
       tiltGroup,
       basePos: pivot.position.clone(),
@@ -614,7 +651,10 @@ export function createKnowledgeShards(
       lift: 0,
       liftVel: 0,
       frameMat,
-      draw,
+      material: mat,
+      idleTier,
+      activeTier: null,
+      currentTier: idleTier,
       lastDrawAt: 0,
     });
   });
@@ -623,6 +663,13 @@ export function createKnowledgeShards(
   const FIXED_DT = 1 / 120;
   const tmpParentQuat = new THREE.Quaternion();
   const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+  const setTier = (node: ShardNode, tier: EngravingTier) => {
+    if (node.currentTier === tier) return;
+    node.currentTier = tier;
+    node.material.map = tier.texture;
+    node.material.emissiveMap = tier.texture;
+  };
 
   return {
     group,
@@ -652,7 +699,7 @@ export function createKnowledgeShards(
       outQuaternion.premultiply(tmpParentQuat);
       return true;
     },
-    update: (time, dt, hoveredId, activeId, cfg, reducedMotion) => {
+    update: (time, dt, hoveredId, activeId, cfg, reducedMotion, transitioning = false) => {
       const clampedDt = Math.min(dt, 0.05);
       accumulator += clampedDt;
 
@@ -696,21 +743,48 @@ export function createKnowledgeShards(
         node.frameMat.opacity = highlight ? 0.92 : 0.28;
       });
 
-      // Spread canvas redraws/GPU uploads across frames: at most one shard texture
-      // updates per animation frame, oldest-overdue first.
-      if (!reducedMotion) {
-        let candidate: ShardNode | null = null;
-        let oldestOverdue = 0;
-        for (const node of nodes) {
-          const overdue = time - node.lastDrawAt;
-          if (overdue >= nodeDrawInterval && overdue > oldestOverdue) {
-            oldestOverdue = overdue;
-            candidate = node;
+      // Engraving redraws/uploads: paused during camera transitions, then the
+      // focused stele gets a high-resolution tier and at most one upload runs per frame.
+      if (!reducedMotion && !transitioning) {
+        const activeNode = activeId
+          ? nodes.find((node) => node.id === activeId) ?? null
+          : null;
+        let uploadUsed = false;
+
+        if (activeNode) {
+          if (!activeNode.activeTier) {
+            activeNode.activeTier = makeTier(activeNode.exhibit, activeWidth, activeHeight);
+          }
+          const swapping = activeNode.currentTier !== activeNode.activeTier;
+          setTier(activeNode, activeNode.activeTier);
+          if (swapping || time - activeNode.lastDrawAt >= activeInterval) {
+            drawTier(activeNode.activeTier, activeNode.exhibit, time);
+            activeNode.lastDrawAt = time;
+            uploadUsed = true;
           }
         }
-        if (candidate) {
-          candidate.draw(time);
-          candidate.lastDrawAt = time;
+
+        for (const node of nodes) {
+          if (node !== activeNode) {
+            setTier(node, node.idleTier);
+          }
+        }
+
+        if (!uploadUsed) {
+          let candidate: ShardNode | null = null;
+          let oldestOverdue = 0;
+          for (const node of nodes) {
+            if (node === activeNode) continue;
+            const overdue = time - node.lastDrawAt;
+            if (overdue >= idleInterval && overdue > oldestOverdue) {
+              oldestOverdue = overdue;
+              candidate = node;
+            }
+          }
+          if (candidate) {
+            drawTier(candidate.idleTier, candidate.exhibit, time);
+            candidate.lastDrawAt = time;
+          }
         }
       }
     },

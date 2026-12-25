@@ -28,13 +28,22 @@ export default function AbyssCanvas() {
 
     abyssStore.setLoadProgress(15);
 
+    const DPR_TIERS = isLowPower ? [1.25, 1.0] : [1.5, 1.25, 1.0];
+    const MOTION_SCALE = 0.75;
+    let dprTier = 0;
+    let motionActive = false;
+    const computeDpr = (inMotion: boolean) => {
+      const base = Math.min(window.devicePixelRatio || 1, DPR_TIERS[dprTier]);
+      return base * (inMotion ? MOTION_SCALE : 1);
+    };
+    let currentDpr = computeDpr(false);
+
     const renderer = new THREE.WebGLRenderer({
       antialias: !isLowPower,
       powerPreference: 'high-performance',
       alpha: false,
     });
-    const maxDpr = isLowPower ? 1.25 : 2;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+    renderer.setPixelRatio(currentDpr);
     renderer.setSize(container.clientWidth, container.clientHeight, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -73,6 +82,22 @@ export default function AbyssCanvas() {
 
     const director = createCameraDirector(camera, config);
     const post = createPostEffects(renderer, scene, camera, config, isLowPower);
+
+    const applyRenderSizing = () => {
+      const w = container.clientWidth;
+      const h = Math.max(1, container.clientHeight);
+      const dpr = computeDpr(motionActive);
+      currentDpr = dpr;
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+      post.setSize(w, h);
+    };
+
+    const syncRenderDpr = () => {
+      const dpr = computeDpr(motionActive);
+      if (Math.abs(dpr - currentDpr) < 0.005) return;
+      applyRenderSizing();
+    };
 
     let debugHandle: { dispose: () => void } | null = null;
     const params = new URLSearchParams(window.location.search);
@@ -123,7 +148,7 @@ export default function AbyssCanvas() {
       const h = Math.max(1, container.clientHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      post.setSize(w, h);
+      applyRenderSizing();
     };
 
     // Scroll steps through camera presets while always feeding the same monotonic inward zoom pulse
@@ -178,6 +203,10 @@ export default function AbyssCanvas() {
     const clock = new THREE.Clock();
     let rafId = 0;
     let firstFrameDone = false;
+    let motionClearAt = 0;
+    let frameEma = 0;
+    let slowTime = 0;
+    let healthyTime = 0;
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
@@ -204,6 +233,41 @@ export default function AbyssCanvas() {
       );
       abyssStore.setMorphCurrent(activeMorph);
 
+      // Motion-time resolution scaling with a short settle debounce
+      const cameraMoving = director.isTransitioning();
+      if (cameraMoving) motionClearAt = elapsed + 0.16;
+      const nextMotionActive = cameraMoving || elapsed < motionClearAt;
+      if (nextMotionActive !== motionActive) {
+        motionActive = nextMotionActive;
+        syncRenderDpr();
+      }
+
+      // Sustained-load governor (only while camera is at rest)
+      if (!reducedMotion) {
+        const sample = Math.min(dt, 0.2);
+        frameEma = frameEma === 0 ? sample : frameEma * 0.92 + sample * 0.08;
+        if (!motionActive && elapsed > 2) {
+          if (frameEma > 0.024) {
+            slowTime += clampedDt;
+            healthyTime = 0;
+          } else if (frameEma < 0.018) {
+            healthyTime += clampedDt;
+            slowTime = 0;
+          }
+          if (slowTime > 1.5 && dprTier < DPR_TIERS.length - 1) {
+            dprTier += 1;
+            slowTime = 0;
+            healthyTime = 0;
+            syncRenderDpr();
+          } else if (healthyTime > 4 && dprTier > 0) {
+            dprTier -= 1;
+            healthyTime = 0;
+            slowTime = 0;
+            syncRenderDpr();
+          }
+        }
+      }
+
       well.update(elapsed, dt, config, zoomPhase, reducedMotion);
       backdrop.update(zoomPhase, config, reducedMotion);
       morph.update(elapsed, activeMorph, config);
@@ -213,7 +277,8 @@ export default function AbyssCanvas() {
         state.hoveredExhibitId,
         state.activeExhibitId,
         config,
-        reducedMotion
+        reducedMotion,
+        motionActive
       );
       atmosphere.update(elapsed, dt, config, reducedMotion);
       cosmos.update(elapsed, dt, reducedMotion);

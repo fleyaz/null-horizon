@@ -152,7 +152,7 @@ export function createFractalBackdrop(config: SceneConfig): FractalBackdropHandl
   const group = new THREE.Group();
   group.name = 'FractalBackdropGroup';
 
-  const planetGeo = new THREE.SphereGeometry(PLANET_RADIUS, 96, 64);
+  const planetGeo = new THREE.SphereGeometry(PLANET_RADIUS, 72, 48);
   const material = new THREE.ShaderMaterial({
     vertexShader: FRACTAL_VERTEX_SHADER,
     fragmentShader: FRACTAL_FRAGMENT_SHADER,
@@ -175,7 +175,7 @@ export function createFractalBackdrop(config: SceneConfig): FractalBackdropHandl
   group.add(mesh);
 
   // Thin atmospheric shell spilling a cold limb glow just past the silhouette
-  const haloGeo = new THREE.SphereGeometry(PLANET_RADIUS + HALO_THICKNESS, 96, 64);
+  const haloGeo = new THREE.SphereGeometry(PLANET_RADIUS + HALO_THICKNESS, 72, 48);
   const haloMat = new THREE.ShaderMaterial({
     vertexShader: HALO_VERTEX_SHADER,
     fragmentShader: HALO_FRAGMENT_SHADER,

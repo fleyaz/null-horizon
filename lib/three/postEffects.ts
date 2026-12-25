@@ -79,6 +79,7 @@ export function createPostEffects(
     luminanceThreshold: 0.48,
     luminanceSmoothing: 0.35,
     mipmapBlur: true,
+    levels: 5,
   });
 
   const chromatic = new ChromaticAberrationEffect({
