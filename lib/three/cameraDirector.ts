@@ -17,18 +17,90 @@ export interface CameraDirectorHandle {
   setPointerNDC: (nx: number, ny: number) => void;
 }
 
+// Scene pivot that camera moves arc around when switching presets.
+const PIVOT = new THREE.Vector3(0, 0.6, 0);
+// Reference aspect used to preserve horizontal framing on narrow viewports.
+const REFERENCE_ASPECT = 16 / 9;
+// Critically damped smoothing time (seconds): slow start, quick middle, soft settle.
+const SMOOTH_TIME = 0.5;
+// Lateral tangent shift for ARCHIVE so the focused shard sits near the right third.
+const ARCHIVE_TANGENT_OFFSET = 0.4;
+
+class DampedChannel {
+  value: number;
+  velocity = 0;
+
+  constructor(value: number) {
+    this.value = value;
+  }
+
+  step(target: number, dt: number, immediate: boolean): void {
+    if (immediate || dt <= 0) {
+      this.value = immediate ? target : this.value;
+      if (immediate) this.velocity = 0;
+      return;
+    }
+    const omega = 2 / SMOOTH_TIME;
+    const x = omega * dt;
+    const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const change = this.value - target;
+    const temp = (this.velocity + omega * change) * dt;
+    this.velocity = (this.velocity - omega * temp) * exp;
+    this.value = target + (change + temp) * exp;
+  }
+}
+
+function shortestAngleDelta(from: number, to: number): number {
+  const twoPi = Math.PI * 2;
+  let diff = (to - from) % twoPi;
+  if (diff > Math.PI) diff -= twoPi;
+  if (diff < -Math.PI) diff += twoPi;
+  return diff;
+}
+
+function effectiveFov(baseFov: number, aspect: number): number {
+  const safeAspect = Math.max(aspect, 0.1);
+  if (safeAspect >= REFERENCE_ASPECT) return baseFov;
+  const halfTan = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5));
+  return THREE.MathUtils.radToDeg(
+    2 * Math.atan((halfTan * REFERENCE_ASPECT) / safeAspect)
+  );
+}
+
 export function createCameraDirector(
   camera: THREE.PerspectiveCamera,
   initialConfig: SceneConfig
 ): CameraDirectorHandle {
-  const currentPos = new THREE.Vector3(...initialConfig.cameras.VOID.position);
-  const currentTarget = new THREE.Vector3(...initialConfig.cameras.VOID.target);
-  let currentFov = initialConfig.cameras.VOID.fov;
-  let currentMorph = initialConfig.cameras.VOID.morph;
+  const initialCfg = initialConfig.cameras.VOID;
+
+  const initialPos = new THREE.Vector3(...initialCfg.position);
+  const initialRelX = initialPos.x - PIVOT.x;
+  const initialRelY = initialPos.y - PIVOT.y;
+  const initialRelZ = initialPos.z - PIVOT.z;
+  const initialRadius = Math.max(0.001, Math.hypot(initialRelX, initialRelY, initialRelZ));
+
+  const channels = {
+    radius: new DampedChannel(initialRadius),
+    yaw: new DampedChannel(Math.atan2(initialRelX, initialRelZ)),
+    polar: new DampedChannel(
+      Math.acos(THREE.MathUtils.clamp(initialRelY / initialRadius, -1, 1))
+    ),
+    targetX: new DampedChannel(initialCfg.target[0]),
+    targetY: new DampedChannel(initialCfg.target[1]),
+    targetZ: new DampedChannel(initialCfg.target[2]),
+    fov: new DampedChannel(initialCfg.fov),
+    roll: new DampedChannel(initialCfg.roll ?? 0),
+  };
+
+  const currentPos = new THREE.Vector3().copy(initialPos);
+  const currentTarget = new THREE.Vector3(...initialCfg.target);
+  let currentMorph = initialCfg.morph;
 
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
   const shardWorldPos = new THREE.Vector3();
+  const radial = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
 
   // Pointer parallax state
   let pointerX = 0;
@@ -38,6 +110,9 @@ export function createCameraDirector(
 
   camera.position.copy(currentPos);
   camera.lookAt(currentTarget);
+  if (channels.roll.value !== 0) {
+    camera.rotateZ(THREE.MathUtils.degToRad(channels.roll.value));
+  }
 
   return {
     setPointerNDC: (nx: number, ny: number) => {
@@ -56,23 +131,73 @@ export function createCameraDirector(
     ) => {
       const clampedDt = Math.min(dt, 0.05);
       const presetCfg = config.cameras[preset];
+      const immediate = reducedMotion;
 
       if (
         preset === 'ARCHIVE' &&
         activeExhibitId &&
         shards.getShardWorldPosition(activeExhibitId, shardWorldPos)
       ) {
-        const radial = new THREE.Vector3(shardWorldPos.x, 0, shardWorldPos.z)
-          .normalize()
-          .multiplyScalar(2.45);
-        targetPos.copy(shardWorldPos).add(radial).add(new THREE.Vector3(0, 0.35, 0));
-        targetLook.copy(shardWorldPos);
+        radial.set(shardWorldPos.x, 0, shardWorldPos.z);
+        if (radial.lengthSq() < 1e-6) radial.set(0, 0, 1);
+        radial.normalize();
+        tangent.set(radial.z, 0, -radial.x);
+        targetPos
+          .copy(shardWorldPos)
+          .addScaledVector(radial, 2.45)
+          .addScaledVector(tangent, -ARCHIVE_TANGENT_OFFSET);
+        targetPos.y += 0.35;
+        targetLook
+          .copy(shardWorldPos)
+          .addScaledVector(tangent, -ARCHIVE_TANGENT_OFFSET);
       } else {
         targetPos.set(...presetCfg.position);
         targetLook.set(...presetCfg.target);
       }
 
-      const dampFactor = reducedMotion ? 1 : 1 - Math.exp(-3.4 * clampedDt);
+      // Damp camera position in spherical coordinates around the pivot so preset
+      // switches travel along an arc rather than a straight Cartesian line.
+      const relX = targetPos.x - PIVOT.x;
+      const relY = targetPos.y - PIVOT.y;
+      const relZ = targetPos.z - PIVOT.z;
+      const desiredRadius = Math.max(0.001, Math.hypot(relX, relY, relZ));
+      const desiredPolar = Math.acos(
+        THREE.MathUtils.clamp(relY / desiredRadius, -1, 1)
+      );
+      const rawYaw = Math.atan2(relX, relZ);
+
+      channels.radius.step(desiredRadius, clampedDt, immediate);
+      const targetYaw = immediate
+        ? rawYaw
+        : channels.yaw.value + shortestAngleDelta(channels.yaw.value, rawYaw);
+      channels.yaw.step(targetYaw, clampedDt, immediate);
+      channels.polar.step(desiredPolar, clampedDt, immediate);
+      channels.targetX.step(targetLook.x, clampedDt, immediate);
+      channels.targetY.step(targetLook.y, clampedDt, immediate);
+      channels.targetZ.step(targetLook.z, clampedDt, immediate);
+      channels.fov.step(
+        effectiveFov(presetCfg.fov, camera.aspect),
+        clampedDt,
+        immediate
+      );
+      channels.roll.step(presetCfg.roll ?? 0, clampedDt, immediate);
+
+      const sinPolar = Math.sin(channels.polar.value);
+      currentPos.set(
+        PIVOT.x + channels.radius.value * sinPolar * Math.sin(channels.yaw.value),
+        PIVOT.y + channels.radius.value * Math.cos(channels.polar.value),
+        PIVOT.z + channels.radius.value * sinPolar * Math.cos(channels.yaw.value)
+      );
+      currentTarget.set(
+        channels.targetX.value,
+        channels.targetY.value,
+        channels.targetZ.value
+      );
+
+      const targetMorph = morphOverride !== null ? morphOverride : presetCfg.morph;
+      const morphDamp = reducedMotion ? 1 : 1 - Math.exp(-3.4 * clampedDt);
+      currentMorph = THREE.MathUtils.lerp(currentMorph, targetMorph, morphDamp);
+
       const parallaxDamp = reducedMotion
         ? 1
         : 1 - Math.exp(-config.parallax.damping * clampedDt);
@@ -80,17 +205,11 @@ export function createCameraDirector(
       smoothPointerX = THREE.MathUtils.lerp(smoothPointerX, pointerX, parallaxDamp);
       smoothPointerY = THREE.MathUtils.lerp(smoothPointerY, pointerY, parallaxDamp);
 
-      currentPos.lerp(targetPos, dampFactor);
-      currentTarget.lerp(targetLook, dampFactor);
-      currentFov = THREE.MathUtils.lerp(currentFov, presetCfg.fov, dampFactor);
-
-      const targetMorph =
-        morphOverride !== null ? morphOverride : presetCfg.morph;
-      currentMorph = THREE.MathUtils.lerp(currentMorph, targetMorph, dampFactor);
-
       // Apply restrained spatial parallax
       const px = reducedMotion ? 0 : smoothPointerX * config.parallax.cameraWeight;
-      const py = reducedMotion ? 0 : smoothPointerY * config.parallax.cameraWeight * 0.65;
+      const py = reducedMotion
+        ? 0
+        : smoothPointerY * config.parallax.cameraWeight * 0.65;
 
       camera.position.set(
         currentPos.x + px,
@@ -98,9 +217,10 @@ export function createCameraDirector(
         currentPos.z
       );
       camera.lookAt(currentTarget);
+      camera.rotateZ(THREE.MathUtils.degToRad(channels.roll.value));
 
-      if (Math.abs(camera.fov - currentFov) > 0.02) {
-        camera.fov = currentFov;
+      if (Math.abs(camera.fov - channels.fov.value) > 0.02) {
+        camera.fov = channels.fov.value;
         camera.updateProjectionMatrix();
       }
 

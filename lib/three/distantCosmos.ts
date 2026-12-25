@@ -122,7 +122,7 @@ export function createDistantCosmos(
   // --- Ringed dark planet beyond the horizon ---
   const planetGroup = new THREE.Group();
   planetGroup.name = 'distant_ringed_planet';
-  planetGroup.position.set(-57, 8.6, -165);
+  planetGroup.position.set(-30, -28, -165);
 
   const planetRadius = 4.5;
   const planetGeo = new THREE.SphereGeometry(planetRadius, 48, 32);
@@ -168,7 +168,7 @@ export function createDistantCosmos(
   // --- Small orbital geometric satellite high in the sky ---
   const satelliteGroup = new THREE.Group();
   satelliteGroup.name = 'distant_orbital_satellite';
-  satelliteGroup.position.set(49, 8, -160);
+  satelliteGroup.position.set(49, -30, -160);
   satelliteGroup.rotation.set(0.35, 0.55, -0.3);
 
   const coreGeo = new THREE.OctahedronGeometry(1.25, 0);

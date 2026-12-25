@@ -9,6 +9,7 @@ export interface CameraPresetConfig {
   position: [number, number, number];
   target: [number, number, number];
   fov: number;
+  roll: number; // degrees; positive tilts the framing clockwise
   morph: number;
 }
 
@@ -129,33 +130,38 @@ export const defaultSceneConfig: SceneConfig = {
   },
   cameras: {
     VOID: {
-      position: [0, 7.6, 10.2],
-      target: [0, -0.6, 0],
-      fov: 44,
+      position: [-4.6, 4.8, 11.6],
+      target: [-3.2, -4.6, -0.6],
+      fov: 54,
+      roll: -3.5,
       morph: 0.35,
     },
     MANDELBROT: {
-      position: [0, 12.8, 0.45],
-      target: [0, -2.5, 0],
-      fov: 42,
+      position: [1.8, 13.4, 1.4],
+      target: [-0.7, -2.8, 0.3],
+      fov: 62,
+      roll: 12,
       morph: 0.0,
     },
     BIFURCATION: {
-      position: [0, 2.2, 9.6],
-      target: [0, 1.4, 0],
-      fov: 40,
+      position: [-1.6, 1.8, 12.0],
+      target: [-1.2, 1.7, -1.0],
+      fov: 30,
+      roll: 4,
       morph: 1.0,
     },
     ARCHIVE: {
-      position: [2.8, 2.6, 5.2],
+      position: [3.8, 2.9, 5.8],
       target: [0, 1.6, 0],
-      fov: 38,
+      fov: 34,
+      roll: -3,
       morph: 0.65,
     },
     SINGULARITY: {
-      position: [0, -1.8, 3.2],
-      target: [0, -4.2, 0],
-      fov: 52,
+      position: [0.3, -2.8, 3.6],
+      target: [0, -8.5, 0.5],
+      fov: 74,
+      roll: 20,
       morph: 0.85,
     },
   },
