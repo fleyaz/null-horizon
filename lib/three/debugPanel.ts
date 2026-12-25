@@ -40,6 +40,7 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   shardFolder.add(config.shards, 'springStiffness', 40, 400, 5);
   shardFolder.add(config.shards, 'springDamping', 4, 40, 1);
   shardFolder.add(config.shards, 'hoverTilt', 0, 0.6, 0.02);
+  shardFolder.add(config.shards, 'orbitSpeed', 0, 0.25, 0.005);
 
   const postFolder = gui.addFolder('Stylized Lens');
   postFolder.add(config.post, 'fisheyeStrength', 0, 0.25, 0.005);

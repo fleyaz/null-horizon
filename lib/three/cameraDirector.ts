@@ -108,8 +108,31 @@ export function createCameraDirector(
   const targetLook = new THREE.Vector3();
   const shardWorldPos = new THREE.Vector3();
   const shardWorldQuat = new THREE.Quaternion();
+  const finalPos = new THREE.Vector3().copy(initialPos);
+  const finalLook = new THREE.Vector3(...initialCfg.target);
 
   let transitioning = false;
+  let lockBlend = 0;
+  let lockExhibitId: ExhibitId | null = null;
+
+  const syncChannelsToPose = (pos: THREE.Vector3, look: THREE.Vector3) => {
+    const rx = pos.x - PIVOT.x;
+    const ry = pos.y - PIVOT.y;
+    const rz = pos.z - PIVOT.z;
+    const radius = Math.max(0.001, Math.hypot(rx, ry, rz));
+    channels.radius.value = radius;
+    channels.radius.velocity = 0;
+    channels.yaw.value = Math.atan2(rx, rz);
+    channels.yaw.velocity = 0;
+    channels.polar.value = Math.acos(THREE.MathUtils.clamp(ry / radius, -1, 1));
+    channels.polar.velocity = 0;
+    channels.targetX.value = look.x;
+    channels.targetX.velocity = 0;
+    channels.targetY.value = look.y;
+    channels.targetY.velocity = 0;
+    channels.targetZ.value = look.z;
+    channels.targetZ.velocity = 0;
+  };
 
   // Pointer parallax state
   let pointerX = 0;
@@ -143,11 +166,12 @@ export function createCameraDirector(
       const presetCfg = config.cameras[preset];
       const immediate = reducedMotion;
 
-      if (
+      const isArchiveFocus =
         preset === 'ARCHIVE' &&
-        activeExhibitId &&
-        shards.getShardFocusFrame(activeExhibitId, shardWorldPos, shardWorldQuat)
-      ) {
+        !!activeExhibitId &&
+        shards.getShardFocusFrame(activeExhibitId, shardWorldPos, shardWorldQuat);
+
+      if (isArchiveFocus) {
         targetPos
           .copy(ARCHIVE_LOCKED_CAMERA_LOCAL)
           .applyQuaternion(shardWorldQuat)
@@ -159,6 +183,16 @@ export function createCameraDirector(
       } else {
         targetPos.set(...presetCfg.position);
         targetLook.set(...presetCfg.target);
+      }
+
+      // On leaving the locked stele frame or switching exhibits, continue from the
+      // last rigid pose so the damped transition starts without a jump.
+      if (!isArchiveFocus || activeExhibitId !== lockExhibitId) {
+        if (lockBlend > 0.001) {
+          syncChannelsToPose(finalPos, finalLook);
+        }
+        lockBlend = 0;
+        lockExhibitId = isArchiveFocus ? activeExhibitId : null;
       }
 
       // Damp camera position in spherical coordinates around the pivot so preset
@@ -198,10 +232,38 @@ export function createCameraDirector(
         channels.targetZ.value
       );
 
+      const posError = currentPos.distanceTo(targetPos);
+      const lookError = currentTarget.distanceTo(targetLook);
+
+      // Stele-relative rigid lock: once the damped transition is close to the
+      // orbiting stele anchor, blend to the exact local-frame pose so the stele
+      // stays perfectly fixed in view while it revolves and self-rotates.
+      if (isArchiveFocus) {
+        if (lockBlend < 0.999) {
+          if (immediate) {
+            lockBlend = 1;
+          } else if (posError < 0.5 && lookError < 0.2) {
+            lockBlend = Math.min(1, lockBlend + clampedDt * 3);
+          } else {
+            lockBlend = Math.max(0, lockBlend - clampedDt * 3);
+          }
+        }
+      } else {
+        lockBlend = 0;
+      }
+
+      finalPos.copy(currentPos);
+      finalLook.copy(currentTarget);
+      if (lockBlend > 0) {
+        finalPos.lerp(targetPos, lockBlend);
+        finalLook.lerp(targetLook, lockBlend);
+      }
+
       transitioning =
         !immediate &&
-        (currentPos.distanceTo(targetPos) > 0.3 ||
-          currentTarget.distanceTo(targetLook) > 0.25 ||
+        lockBlend < 0.99 &&
+        (posError > 0.45 ||
+          lookError > 0.25 ||
           Math.abs(channels.fov.value - desiredFov) > 0.6 ||
           Math.abs(channels.roll.value - desiredRoll) > 0.6);
 
@@ -223,11 +285,11 @@ export function createCameraDirector(
         : smoothPointerY * config.parallax.cameraWeight * 0.65;
 
       camera.position.set(
-        currentPos.x + px,
-        currentPos.y + py,
-        currentPos.z
+        finalPos.x + px,
+        finalPos.y + py,
+        finalPos.z
       );
-      camera.lookAt(currentTarget);
+      camera.lookAt(finalLook);
       camera.rotateZ(THREE.MathUtils.degToRad(channels.roll.value));
 
       if (Math.abs(camera.fov - channels.fov.value) > 0.02) {

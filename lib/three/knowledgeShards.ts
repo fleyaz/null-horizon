@@ -677,6 +677,7 @@ export function createKnowledgeShards(
     getShardWorldPosition: (id: ExhibitId, target: THREE.Vector3) => {
       const found = nodes.find((n) => n.id === id);
       if (!found) return false;
+      found.pivot.updateWorldMatrix(true, false);
       found.pivot.getWorldPosition(target);
       return true;
     },
@@ -742,6 +743,9 @@ export function createKnowledgeShards(
         const highlight = hoveredId === node.id || activeId === node.id;
         node.frameMat.opacity = highlight ? 0.92 : 0.28;
       });
+
+      // Orbit (revolution) of all steles around the central vertical axis
+      group.rotation.y = reducedMotion ? 0 : time * cfg.shards.orbitSpeed;
 
       // Engraving redraws/uploads: paused during camera transitions, then the
       // focused stele gets a high-resolution tier and at most one upload runs per frame.

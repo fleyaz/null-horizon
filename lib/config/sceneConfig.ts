@@ -44,6 +44,7 @@ export interface SceneConfig {
     springStiffness: number;
     springDamping: number;
     hoverTilt: number;
+    orbitSpeed: number;
   };
   lighting: {
     ambientIntensity: number;
@@ -103,6 +104,7 @@ export const defaultSceneConfig: SceneConfig = {
     springStiffness: 180,
     springDamping: 18,
     hoverTilt: 0.22,
+    orbitSpeed: 0.07,
   },
   lighting: {
     ambientIntensity: 0.28,
