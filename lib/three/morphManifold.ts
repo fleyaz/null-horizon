@@ -184,6 +184,8 @@ export function createMorphManifold(
 
   const points = new THREE.Points(geometry, material);
   points.name = 'morph_particles';
+  // Draw after the semi-transparent well rings so their walls never dim the additive glow
+  points.renderOrder = 10;
   group.add(points);
 
   // Vertical conjugate tether lines aligning Mandelbrot bulbs to Logistic period-doubling nodes

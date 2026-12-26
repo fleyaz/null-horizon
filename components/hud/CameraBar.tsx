@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { CameraPresetId } from '@/lib/config/sceneConfig';
 import { abyssStore } from '@/lib/state/abyssStore';
 import { scrambleText, useTextScramble } from '@/lib/fx/textScramble';
@@ -60,6 +61,7 @@ function CameraButton({ camera, active }: { camera: CameraMeta; active: boolean 
 
 export default function CameraBar() {
   const state = useAbyssState();
+  const [collapsed, setCollapsed] = useState(false);
   const activeCamera =
     CAMERAS.find((camera) => camera.id === state.cameraPreset) ?? CAMERAS[0];
   const statusRef = useTextScramble<HTMLSpanElement>(
@@ -67,6 +69,30 @@ export default function CameraBar() {
   );
   const morphValue = state.morphOverride ?? state.morphCurrent;
   const isManual = state.morphOverride !== null;
+
+  if (collapsed) {
+    return (
+      <section
+        aria-label="Camera controls hidden"
+        className="fixed bottom-4 left-4 z-30 sm:bottom-8 sm:left-8"
+      >
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          aria-expanded={false}
+          aria-label="Show camera controls"
+          className="flex items-center gap-2 rounded-md border border-ink/10 bg-[#070b12]/70 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink/70 backdrop-blur-md transition-colors hover:border-signal/30 hover:text-signal focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60"
+        >
+          <span className="text-signal/80">
+            {activeCamera.code} · {activeCamera.label}
+          </span>
+          <span aria-hidden className="text-ink/40">
+            ▸
+          </span>
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -77,12 +103,24 @@ export default function CameraBar() {
         <span className="font-mono text-[9px] uppercase tracking-[0.24em] text-ink/40">
           CAMERA DIRECTOR
         </span>
-        <span
-          ref={statusRef}
-          className="font-mono text-[9px] tracking-[0.14em] tabular-nums text-signal/80"
-        >
-          {`${activeCamera.code} · ${activeCamera.label}`}
-        </span>
+        <div className="flex items-center gap-2">
+          <span
+            ref={statusRef}
+            className="font-mono text-[9px] tracking-[0.14em] tabular-nums text-signal/80"
+          >
+            {`${activeCamera.code} · ${activeCamera.label}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            aria-expanded={true}
+            aria-label="Hide camera controls"
+            title="Hide camera controls"
+            className="rounded-sm px-1 font-mono text-[10px] leading-none text-ink/40 transition-colors hover:text-signal focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60"
+          >
+            −
+          </button>
+        </div>
       </div>
 
       <div className="mt-2.5 flex flex-col gap-1">

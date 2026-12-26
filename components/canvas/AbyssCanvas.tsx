@@ -28,18 +28,20 @@ export default function AbyssCanvas() {
 
     abyssStore.setLoadProgress(15);
 
-    const DPR_TIERS = isLowPower ? [1.25, 1.0] : [1.5, 1.25, 1.0];
-    const MOTION_SCALE = 0.75;
+    const MOTION_SCALE = 0.8;
+    const dprCaps = (isLowPower ? [1.25, 1.0] : [2, 1.5, 1.25, 1.0])
+      .map((cap) => Math.min(window.devicePixelRatio || 1, cap))
+      .filter((cap, index, arr) => index === 0 || cap < arr[index - 1] - 0.001);
     let dprTier = 0;
     let motionActive = false;
     const computeDpr = (inMotion: boolean) => {
-      const base = Math.min(window.devicePixelRatio || 1, DPR_TIERS[dprTier]);
+      const base = dprCaps[dprTier];
       return base * (inMotion ? MOTION_SCALE : 1);
     };
     let currentDpr = computeDpr(false);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isLowPower,
+      antialias: true,
       powerPreference: 'high-performance',
       alpha: false,
     });
@@ -207,6 +209,7 @@ export default function AbyssCanvas() {
     let frameEma = 0;
     let slowTime = 0;
     let healthyTime = 0;
+    let lastTierChangeAt = -Infinity;
 
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
@@ -250,17 +253,26 @@ export default function AbyssCanvas() {
           if (frameEma > 0.024) {
             slowTime += clampedDt;
             healthyTime = 0;
-          } else if (frameEma < 0.018) {
+          } else if (frameEma < 0.014) {
             healthyTime += clampedDt;
             slowTime = 0;
+          } else {
+            slowTime = Math.max(0, slowTime - clampedDt * 0.5);
+            healthyTime = Math.max(0, healthyTime - clampedDt);
           }
-          if (slowTime > 1.5 && dprTier < DPR_TIERS.length - 1) {
+          if (slowTime > 1.5 && dprTier < dprCaps.length - 1) {
             dprTier += 1;
+            lastTierChangeAt = elapsed;
             slowTime = 0;
             healthyTime = 0;
             syncRenderDpr();
-          } else if (healthyTime > 4 && dprTier > 0) {
+          } else if (
+            healthyTime > 6 &&
+            dprTier > 0 &&
+            elapsed - lastTierChangeAt > 12
+          ) {
             dprTier -= 1;
+            lastTierChangeAt = elapsed;
             healthyTime = 0;
             slowTime = 0;
             syncRenderDpr();

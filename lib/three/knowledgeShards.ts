@@ -521,8 +521,8 @@ export function createKnowledgeShards(
   const nodes: ShardNode[] = [];
   const idleWidth = isLowPower ? 112 : 192;
   const idleHeight = isLowPower ? 168 : 288;
-  const activeWidth = isLowPower ? 168 : 384;
-  const activeHeight = isLowPower ? 252 : 576;
+  const activeWidth = isLowPower ? 168 : 512;
+  const activeHeight = isLowPower ? 252 : 768;
   const idleInterval = isLowPower ? 1 / 4 : 1 / 10;
   const activeInterval = isLowPower ? 1 / 3 : 1 / 8;
 
@@ -544,6 +544,7 @@ export function createKnowledgeShards(
     texture.generateMipmaps = false;
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
+    texture.anisotropy = 4;
     disposables.push(texture);
     return { width, height, canvas, ctx, staticCanvas, texture };
   };
@@ -597,9 +598,11 @@ export function createKnowledgeShards(
       map: idleTier.texture,
       emissive: new THREE.Color('#ffffff'),
       emissiveMap: idleTier.texture,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.95,
       roughness: 0.38,
       metalness: 0.35,
+      transparent: true,
+      opacity: 1,
       side: THREE.DoubleSide,
     });
     const rimColor = new THREE.Color(config.palette.signal);
@@ -731,6 +734,8 @@ export function createKnowledgeShards(
         accumulator -= FIXED_DT;
       }
 
+      const focusMode = activeId !== null;
+      const dimFade = reducedMotion ? 1 : 1 - Math.exp(-6 * clampedDt);
       nodes.forEach((node, i) => {
         if (!reducedMotion) {
           node.spinAngle += clampedDt * node.spinSpeed;
@@ -740,8 +745,19 @@ export function createKnowledgeShards(
         node.tiltGroup.rotation.x = node.tiltAngle;
         node.pivot.rotation.y = node.baseRotY + node.spinAngle;
 
-        const highlight = hoveredId === node.id || activeId === node.id;
-        node.frameMat.opacity = highlight ? 0.92 : 0.28;
+        const isActive = activeId === node.id;
+        const highlight = hoveredId === node.id || isActive;
+        const dimmed = focusMode && !isActive;
+        node.material.opacity = THREE.MathUtils.lerp(
+          node.material.opacity,
+          dimmed ? 0.05 : 1,
+          dimFade
+        );
+        node.frameMat.opacity = THREE.MathUtils.lerp(
+          node.frameMat.opacity,
+          (highlight ? 0.92 : 0.28) * (dimmed ? 0.12 : 1),
+          dimFade
+        );
       });
 
       // Orbit (revolution) of all steles around the central vertical axis
@@ -774,7 +790,7 @@ export function createKnowledgeShards(
           }
         }
 
-        if (!uploadUsed) {
+        if (!uploadUsed && !activeNode) {
           let candidate: ShardNode | null = null;
           let oldestOverdue = 0;
           for (const node of nodes) {

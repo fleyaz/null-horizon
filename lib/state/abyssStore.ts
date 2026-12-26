@@ -17,6 +17,7 @@ export interface AbyssState {
   activeExhibitId: ExhibitId | null;
   hoveredExhibitId: ExhibitId | null;
   cameraLocked: boolean;
+  axiomOpen: boolean;
   isReady: boolean;
   loadProgress: number;
 }
@@ -31,6 +32,7 @@ const initialState: AbyssState = {
   activeExhibitId: null,
   hoveredExhibitId: null,
   cameraLocked: false,
+  axiomOpen: true,
   isReady: false,
   loadProgress: 0,
 };
@@ -67,6 +69,7 @@ class AbyssStore {
       cameraPreset: preset,
       activeSection: sectionMap[preset],
       morphOverride: null,
+      ...(preset === 'SINGULARITY' ? { axiomOpen: true } : {}),
     });
   }
 
@@ -81,8 +84,19 @@ class AbyssStore {
         morphOverride: null,
       });
     } else {
-      this.setState({ activeSection: 'AXIOM', cameraPreset: 'SINGULARITY', activeExhibitId: null, morphOverride: null });
+      this.setState({
+        activeSection: 'AXIOM',
+        cameraPreset: 'SINGULARITY',
+        activeExhibitId: null,
+        morphOverride: null,
+        axiomOpen: true,
+      });
     }
+  }
+
+  dismissAxiom() {
+    if (!this.state.axiomOpen) return;
+    this.setState({ axiomOpen: false });
   }
 
   setMorphOverride(value: number | null) {

@@ -47,7 +47,7 @@ export const exhibits: Exhibit[] = [
     code: 'EX_03',
     title: 'BSM',
     formula:
-      '\\frac{\\partial V}{\\partial t} + \\frac{1}{2}\\sigma^{2}S^{2}\\frac{\\partial^{2}V}{\\partial S^{2}} + rS\\frac{\\partial V}{\\partial S} - rV = 0',
+      '\\begin{aligned} &\\frac{\\partial V}{\\partial t} + \\frac{1}{2}\\sigma^{2}S^{2}\\frac{\\partial^{2}V}{\\partial S^{2}} \\\\ &\\quad + rS\\frac{\\partial V}{\\partial S} - rV = 0 \\end{aligned}',
     oracle: '随机在对冲中归于确定',
     detail:
       '几何布朗运动下的连续对冲将随机项消去，价格过程被变换为确定性的偏微分方程；时间反向、波动率 σ 与热传导方程互为同构。曲面 V(S, t) 的每一道等值线，都是风险中性测度下的期望。',
@@ -71,7 +71,7 @@ export const exhibits: Exhibit[] = [
     code: 'EX_05',
     title: 'TRANSFORMER',
     formula:
-      '\\operatorname{Attention}(Q,K,V) = \\operatorname{softmax}\\!\\left(\\frac{QK^{\\top}}{\\sqrt{d_k}}\\right)V',
+      '\\begin{aligned} &\\operatorname{Attention}(Q,K,V) \\\\ &\\quad = \\operatorname{softmax}\\!\\left(\\frac{QK^{\\top}}{\\sqrt{d_k}}\\right)V \\end{aligned}',
     oracle: '意义藏在向量夹角之间',
     detail:
       '查询与键的内积在缩放后的维度中度量相似度，softmax 将其映射为概率单纯形上的凸组合权重，进而重排值向量。多头投影把序列铺展为可微的几何流形：意义不被预先定义，而由向量之间的角度与距离显现。',
