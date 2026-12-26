@@ -17,18 +17,19 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Fractal Abyss Sanctum — 深渊分形井",
-    template: "%s · Fractal Abyss Sanctum",
+    default: "NULL HORIZON",
+    template: "%s · NULL HORIZON",
   },
   description:
     "A post-human mathematical sanctum: a recursive fractal abyss well, the Mandelbrot ↔ Logistic 3D morph manifold, and five obsidian knowledge shards.",
-  applicationName: "Fractal Abyss Sanctum",
+  applicationName: "NULL HORIZON",
   keywords: [
     "Mandelbrot",
     "Logistic Map",
     "Euler Identity",
     "Black-Scholes-Merton",
-    "Arbitrage Pricing Theory",
+    "Itô's Lemma",
+    "Ito Formula",
     "Transformer",
     "Mathematics",
     "Three.js",

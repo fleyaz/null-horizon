@@ -33,6 +33,8 @@ export default function ExhibitDrawer() {
     ? `${active.code} · ${String(index + 1).padStart(2, '0')} / ${String(exhibits.length).padStart(2, '0')}`
     : '';
   const codeRef = useTextScramble<HTMLSpanElement>(codeLabel);
+  const theoremLabel = active?.theorem ?? '';
+  const theoremRef = useTextScramble<HTMLParagraphElement>(theoremLabel, 520);
   const capture = useSignalCapture(activeId ?? '');
 
   const formulaHtml = useMemo(
@@ -133,8 +135,11 @@ export default function ExhibitDrawer() {
         )}
       </div>
 
-      <p className="mt-5 font-display text-[clamp(1.2rem,1.9vw,1.65rem)] font-light tracking-[0.14em] text-ink/90 [text-shadow:0_0_18px_rgba(3,5,8,0.95)]">
-        {active.oracle}
+      <p
+        ref={theoremRef}
+        className="mt-5 font-display text-[clamp(1.2rem,1.9vw,1.65rem)] font-light tracking-[0.14em] text-ink/90 [text-shadow:0_0_18px_rgba(3,5,8,0.95)]"
+      >
+        {active.theorem}
       </p>
 
       {showDetail && (

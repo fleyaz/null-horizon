@@ -261,6 +261,18 @@ export default function AbyssCanvas() {
       zoomPulse *= Math.exp(-clampedDt * 3.0);
       if (zoomPulse < 0.0005) zoomPulse = 0;
 
+      // Update shard transforms/orbit/spin first so the camera's stele-relative
+      // focus lock reads the exact same-frame pose that will be rendered.
+      shards.update(
+        elapsed,
+        dt,
+        state.hoveredExhibitId,
+        state.activeExhibitId,
+        config,
+        reducedMotion,
+        motionActive
+      );
+
       const activeMorph = director.update(
         dt,
         state.cameraPreset,
@@ -313,15 +325,6 @@ export default function AbyssCanvas() {
       well.update(elapsed, dt, config, zoomPhase, reducedMotion);
       backdrop.update(zoomPhase, config, reducedMotion);
       morph.update(elapsed, activeMorph, config);
-      shards.update(
-        elapsed,
-        dt,
-        state.hoveredExhibitId,
-        state.activeExhibitId,
-        config,
-        reducedMotion,
-        motionActive
-      );
       atmosphere.update(elapsed, dt, config, reducedMotion);
       const isZenith = state.cameraPreset === 'ZENITH';
       subjectGroup.visible = !isZenith;
@@ -372,7 +375,7 @@ export default function AbyssCanvas() {
     <div
       ref={containerRef}
       className="fixed inset-0 z-0 h-screen w-screen overflow-hidden bg-[#030508]"
-      aria-label="Fractal Abyss 3D Sanctum"
+      aria-label="NULL HORIZON 3D Sanctum"
     />
   );
 }

@@ -4,7 +4,7 @@ export type ExhibitMotif =
   | 'euler'
   | 'bifurcation'
   | 'stochastic'
-  | 'factors'
+  | 'ito'
   | 'attention';
 
 export interface Exhibit {
@@ -12,7 +12,7 @@ export interface Exhibit {
   code: string;
   title: string;
   formula: string; // KaTeX LaTeX source
-  oracle: string; // short aphorism, <= 15 characters
+  theorem: string; // scrambled theorem name shown under the formula
   detail: string;
   tags: string[];
   motif: ExhibitMotif;
@@ -24,7 +24,7 @@ export const exhibits: Exhibit[] = [
     code: 'EX_01',
     title: 'EULER',
     formula: 'e^{i\\pi} + 1 = 0',
-    oracle: '增长只是旋转的投影',
+    theorem: "Euler's Formula",
     detail:
       '五个基本常数在复平面原点处坍缩为单一等式。乘以 e^(iθ) 即绕原点旋转 θ 弧度：指数增长、圆周运动与相位周期，在此只是同一种结构的不同投影。',
     tags: ['COMPLEX PLANE', 'UNIT ROTATION', 'PHASE', 'INVARIANT'],
@@ -36,7 +36,7 @@ export const exhibits: Exhibit[] = [
     title: 'LOGISTIC ↔ MANDELBROT',
     formula:
       '\\begin{aligned} x_{n+1} &= r\\,x_n(1 - x_n) \\\\ c &= \\frac{r}{2}\\!\\left(1 - \\frac{r}{2}\\right) \\end{aligned}',
-    oracle: '秩序在分岔尽头坠入混沌',
+    theorem: "Feigenbaum's Theorem",
     detail:
       '一维迭代映射 x ↦ r·x(1 − x) 在参数 r ∈ [2, 4] 上经历 1 → 2 → 4 → 8 的倍周期分岔，最终坠入混沌。经共轭映射 c = (r/2)(1 − r/2)，同一族轨道被折叠进复二次映射 z ↦ z² + c 的实轴：分岔树是曼德博集的垂直切片，每一处球泡都对应一条周期轨道。',
     tags: ['BIFURCATION', 'PERIOD DOUBLING', 'FEIGENBAUM', 'SELF-SIMILARITY'],
@@ -48,23 +48,23 @@ export const exhibits: Exhibit[] = [
     title: 'BSM',
     formula:
       '\\begin{aligned} &\\frac{\\partial V}{\\partial t} + \\frac{1}{2}\\sigma^{2}S^{2}\\frac{\\partial^{2}V}{\\partial S^{2}} \\\\ &\\quad + rS\\frac{\\partial V}{\\partial S} - rV = 0 \\end{aligned}',
-    oracle: '随机在对冲中归于确定',
+    theorem: "Black–Scholes Formula",
     detail:
       '几何布朗运动下的连续对冲将随机项消去，价格过程被变换为确定性的偏微分方程；时间反向、波动率 σ 与热传导方程互为同构。曲面 V(S, t) 的每一道等值线，都是风险中性测度下的期望。',
-    tags: ['STOCHASTIC CALCULUS', 'ITO LEMMA', 'PARABOLIC PDE', 'RISK-NEUTRAL'],
+    tags: ['STOCHASTIC CALCULUS', 'ITÔ LEMMA', 'PARABOLIC PDE', 'RISK-NEUTRAL'],
     motif: 'stochastic',
   },
   {
-    id: 'apt',
+    id: 'ito',
     code: 'EX_04',
-    title: 'APT',
+    title: 'ITÔ',
     formula:
-      '\\mathbb{E}[R_i] = r_f + \\sum_k \\beta_{i,k}\\lambda_k + \\varepsilon_i',
-    oracle: '无套利，即几何投影',
+      '\\begin{aligned} dX_t &= \\mu_t\\,dt + \\sigma_t\\,dW_t \\\\ df(t,X_t) &= \\Big(\\partial_t f + \\mu_t\\,\\partial_x f + \\tfrac{1}{2}\\sigma_t^{2}\\,\\partial_{xx} f\\Big)dt \\\\ &\\quad + \\sigma_t\\,\\partial_x f\\,dW_t \\end{aligned}',
+    theorem: "Itô's Formula",
     detail:
-      '在无套利条件下，资产期望收益落于因子载荷张成的线性子空间之内：因子暴露 β 定义坐标，风险溢价 λ 定义基向量，特质残差 ε 与公共因子正交。定价由此化为高维几何中的投影。',
-    tags: ['NO-ARBITRAGE', 'FACTOR MODEL', 'ORTHOGONALITY', 'LINEAR SPACE'],
-    motif: 'factors',
+      '布朗运动路径无限粗糙、二次变差非零，普通链式法则因此多出一项二阶修正。伊藤公式把漂移、扩散与 Hessian 校正合并为同一条随机积分恒等式，成为随机分析的基本法则。',
+    tags: ['STOCHASTIC CALCULUS', 'QUADRATIC VARIATION', 'BROWNIAN MOTION', 'ITÔ INTEGRAL'],
+    motif: 'ito',
   },
   {
     id: 'transformer',
@@ -72,7 +72,7 @@ export const exhibits: Exhibit[] = [
     title: 'TRANSFORMER',
     formula:
       '\\begin{aligned} &\\operatorname{Attention}(Q,K,V) \\\\ &\\quad = \\operatorname{softmax}\\!\\left(\\frac{QK^{\\top}}{\\sqrt{d_k}}\\right)V \\end{aligned}',
-    oracle: '意义藏在向量夹角之间',
+    theorem: "Scaled Dot-Product Attention",
     detail:
       '查询与键的内积在缩放后的维度中度量相似度，softmax 将其映射为概率单纯形上的凸组合权重，进而重排值向量。多头投影把序列铺展为可微的几何流形：意义不被预先定义，而由向量之间的角度与距离显现。',
     tags: ['ATTENTION', 'SOFTMAX', 'SIMPLICIAL GEOMETRY', 'HIGH-DIMENSIONAL'],

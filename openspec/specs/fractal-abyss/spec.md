@@ -24,7 +24,7 @@ The visual scene, procedural textures, shaders, and UI copy SHALL maintain a col
 - **THEN** the user sees the weathered ribbed abyss rings, a vertical cold light shaft penetrating the core, floating fractal dust, and the spiral array of obsidian knowledge shards without any anthropomorphic elements.
 
 ### Requirement: 5-Camera Spatial Navigation & Interactive Knowledge Shards
-The system SHALL support smooth damped camera transitions across five presets (`VOID`, `MANDELBROT`, `BIFURCATION`, `ARCHIVE`, `SINGULARITY`) and independent raycasted hover/click interaction on the five floating knowledge shards representing the mathematical exhibits (`euler`, `logistic-mandelbrot`, `bsm`, `apt`, `transformer`).
+The system SHALL support smooth damped transitions across six presets (`VOID`, `MANDELBROT`, `BIFURCATION`, `ARCHIVE`, `SINGULARITY`, `ZENITH`) and raycasted hover/click on five knowledge shards representing exhibits (`euler`, `logistic-mandelbrot`, `bsm`, `ito`, `transformer`).
 
 #### Scenario: Hovering and selecting a knowledge shard
 - **WHEN** the user hovers over a knowledge shard in the 3D scene
@@ -32,7 +32,7 @@ The system SHALL support smooth damped camera transitions across five presets (`
 
 #### Scenario: Triggering text scramble on HUD transitions
 - **WHEN** the user switches between camera presets or opens an exhibit
-- **THEN** primary HUD labels and exhibit titles execute a brief electronic signal scramble-decode animation, respecting `prefers-reduced-motion`.
+- **THEN** primary HUD labels, exhibit codes, formulas, and theorem names execute a brief electronic signal scramble-decode animation, respecting `prefers-reduced-motion`.
 
 ### Requirement: Live Art-Direction Debug Panel (`/?debug`)
 The system SHALL expose a `lil-gui` tuning panel when `?debug` is present (development), bound directly to `sceneConfig`, with draggable sliders for every numeric parameter, per-slider reset buttons, an `Apply Config` action that persists the current working config as the live applied config, `Copy Config JSON`, and `Reset Defaults`.

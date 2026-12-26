@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { CameraPresetId } from '@/lib/config/sceneConfig';
 import { abyssStore } from '@/lib/state/abyssStore';
 import { scrambleText, useTextScramble } from '@/lib/fx/textScramble';
@@ -97,11 +97,8 @@ function CameraButton({ camera, active }: { camera: CameraMeta; active: boolean 
 
 export default function ControlDock() {
   const state = useAbyssState();
-  const [collapsed, setCollapsed] = useState(false);
-
-  useEffect(() => {
-    if (window.innerWidth < 760) setCollapsed(true);
-  }, []);
+  // Always enter with the deck closed; only an explicit click opens it.
+  const [collapsed, setCollapsed] = useState(true);
 
   const activeCamera =
     CAMERAS.find((camera) => camera.id === state.cameraPreset) ?? CAMERAS[0];

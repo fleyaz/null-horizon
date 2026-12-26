@@ -17,11 +17,15 @@ The system SHALL keep camera preset transitions smooth by lowering internal rend
 - **THEN** the renderer steps down its resolution tier and recovers gradually when frame time improves
 
 ### Requirement: Deferred Texture Work During Transitions
-During camera transitions the system SHALL pause or throttle stele engraving texture redraws and uploads, then refresh the highest-priority stele as soon as the camera settles.
+Camera transitions SHALL pause stele engraving redraws; the focused stele SHALL draw its high-resolution tier once after settling and then keep that texture static while focus remains, with no periodic uploads. The focused camera lock SHALL read stele transforms updated in the same frame so the locked stele does not jitter.
 
 #### Scenario: Transitioning into a focused stele
 - **WHEN** the camera moves into `ARCHIVE` focus or between exhibits
-- **THEN** no texture redraw burst occurs during motion and the focused stele refreshes at full detail after settling
+- **THEN** no texture redraw burst occurs during motion and the focused stele renders its high-resolution tier once after settling
+
+#### Scenario: Focused stele steady hold
+- **WHEN** an exhibit remains focused in `ARCHIVE` while its stele orbits and self-rotates
+- **THEN** its engraving texture stays static with no periodic canvas uploads, and the camera lock uses the same-frame shard transform so the stele stays fixed in view without small-range stutter or jitter
 
 ### Requirement: Cost-Bounded Rendering Pipeline
 The rendering pipeline SHALL bound adaptive device pixel ratio tiers derived from the desktop supersampled base (down to 1.0× and up to 2×), keep low-power cap at 1.25×, limit bloom mip levels (at most 6), and retain full planet geometry segments at rest.

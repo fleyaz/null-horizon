@@ -184,6 +184,28 @@ export function createCameraDirector(
       const presetCfg = config.cameras[preset];
       const immediate = reducedMotion;
 
+      // Update pointer parallax and subject rotation first so the stele-relative
+      // focus frame below reads the same transform that will be rendered.
+      const parallaxDamp = reducedMotion
+        ? 1
+        : 1 - Math.exp(-config.parallax.damping * clampedDt);
+
+      smoothPointerX = THREE.MathUtils.lerp(smoothPointerX, pointerX, parallaxDamp);
+      smoothPointerY = THREE.MathUtils.lerp(smoothPointerY, pointerY, parallaxDamp);
+
+      if (!reducedMotion) {
+        subjectGroup.rotation.y = THREE.MathUtils.lerp(
+          subjectGroup.rotation.y,
+          smoothPointerX * config.parallax.subjectWeight,
+          parallaxDamp
+        );
+        subjectGroup.rotation.x = THREE.MathUtils.lerp(
+          subjectGroup.rotation.x,
+          -smoothPointerY * config.parallax.subjectWeight * 0.5,
+          parallaxDamp
+        );
+      }
+
       const isArchiveFocus =
         preset === 'ARCHIVE' &&
         !!activeExhibitId &&
@@ -304,13 +326,6 @@ export function createCameraDirector(
       const morphDamp = reducedMotion ? 1 : 1 - Math.exp(-3.4 * clampedDt);
       currentMorph = THREE.MathUtils.lerp(currentMorph, targetMorph, morphDamp);
 
-      const parallaxDamp = reducedMotion
-        ? 1
-        : 1 - Math.exp(-config.parallax.damping * clampedDt);
-
-      smoothPointerX = THREE.MathUtils.lerp(smoothPointerX, pointerX, parallaxDamp);
-      smoothPointerY = THREE.MathUtils.lerp(smoothPointerY, pointerY, parallaxDamp);
-
       // Apply restrained spatial parallax
       const px = reducedMotion ? 0 : smoothPointerX * config.parallax.cameraWeight;
       const py = reducedMotion
@@ -328,20 +343,6 @@ export function createCameraDirector(
       if (Math.abs(camera.fov - channels.fov.value) > 0.02) {
         camera.fov = channels.fov.value;
         camera.updateProjectionMatrix();
-      }
-
-      // Counter-parallax on the 3D subject group for layered depth
-      if (!reducedMotion) {
-        subjectGroup.rotation.y = THREE.MathUtils.lerp(
-          subjectGroup.rotation.y,
-          smoothPointerX * config.parallax.subjectWeight,
-          parallaxDamp
-        );
-        subjectGroup.rotation.x = THREE.MathUtils.lerp(
-          subjectGroup.rotation.x,
-          -smoothPointerY * config.parallax.subjectWeight * 0.5,
-          parallaxDamp
-        );
       }
 
       return currentMorph;

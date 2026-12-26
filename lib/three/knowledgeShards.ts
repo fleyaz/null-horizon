@@ -294,52 +294,69 @@ function drawStochasticMotif(
   }
 }
 
-function drawFactorsMotif(
+function drawItoMotif(
   ctx: CanvasRenderingContext2D,
   time: number,
   ink: string,
   signal: string
 ): void {
-  const originX = 52;
-  const originY = 318;
+  const originX = 36;
+  const originY = 252;
+  const span = 184;
 
-  // Factor axes
-  ctx.strokeStyle = hexToRgba(ink, 0.2);
+  // Time axis and faint drift guide
+  ctx.strokeStyle = hexToRgba(ink, 0.18);
   ctx.lineWidth = 1;
-  for (let k = 0; k < 3; k++) {
-    const angle = -Math.PI / 2 + (k - 1) * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(originX, originY);
+  ctx.lineTo(originX + span, originY);
+  ctx.stroke();
+
+  // Brownian sample paths: rough noise around a deterministic drift
+  for (let p = 0; p < 3; p++) {
+    const phase = p * 1.9;
     ctx.beginPath();
-    ctx.moveTo(originX, originY);
-    ctx.lineTo(originX + Math.cos(angle) * 150, originY + Math.sin(angle) * 150);
+    for (let i = 0; i <= 64; i++) {
+      const t = i / 64;
+      const x = originX + t * span;
+      const noise =
+        Math.sin(t * 27 + phase) * 15 +
+        Math.sin(t * 61 + phase * 1.7) * 7 +
+        Math.sin(t * 11 + time * 0.35 + phase) * 9;
+      const y = originY - t * 44 + noise;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle =
+      p === 0 ? hexToRgba(signal, 0.86) : hexToRgba(ink, 0.3 - p * 0.06);
+    ctx.lineWidth = p === 0 ? 1.8 : 1.1;
     ctx.stroke();
   }
 
-  // Factor-loading lattice with drifting projection highlight
-  const activeRow = Math.floor((0.5 + 0.5 * Math.sin(time * 0.45)) * 5);
-  for (let row = 0; row < 6; row++) {
-    for (let col = 0; col < 4; col++) {
-      const weight = 0.5 + 0.5 * Math.sin(time * 0.6 + row * 0.9 + col * 1.35);
-      const x = 64 + col * 44 + row * 8;
-      const y = 286 - row * 34 - col * 8;
-      const isActive = row === activeRow;
-      const size = 1.6 + weight * (isActive ? 3.4 : 2.1);
-      ctx.fillStyle = isActive
-        ? hexToRgba(signal, 0.9)
-        : hexToRgba(ink, 0.26 + weight * 0.32);
-      ctx.beginPath();
-      ctx.arc(x, y, size, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Projected expectation vector
-  const vx = 64 + 3 * 44 + 2 * 8;
-  const vy = 286 - 2 * 34 - 3 * 8;
-  ctx.strokeStyle = hexToRgba(signal, 0.65);
-  ctx.lineWidth = 1.4;
+  // Finite-variation drift baseline
+  ctx.strokeStyle = hexToRgba(ink, 0.48);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(originX, originY);
-  ctx.lineTo(vx + Math.sin(time * 0.5) * 6, vy);
+  ctx.lineTo(originX + span, originY - 44);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Quadratic variation bars (sum of squared increments)
+  const active = Math.floor((0.5 + 0.5 * Math.sin(time * 0.45)) * 11);
+  for (let i = 0; i < 12; i++) {
+    const x = originX + 6 + i * ((span - 12) / 11);
+    const h = 6 + Math.abs(Math.sin(i * 1.7 + 0.6)) * 18 + (i === active ? 6 : 0);
+    ctx.fillStyle = i === active ? hexToRgba(signal, 0.85) : hexToRgba(ink, 0.28);
+    ctx.fillRect(x, originY + 34 - h, 4, h);
+  }
+
+  // Itô correction bracket near the endpoint
+  ctx.strokeStyle = hexToRgba(signal, 0.55);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(originX + span - 22, originY - 88, 14, Math.PI * 0.2, Math.PI * 1.35);
   ctx.stroke();
 }
 
@@ -469,8 +486,8 @@ function drawMotifLayer(
     drawBifurcationMotif(ctx, time, ink, signal, quality);
   } else if (motif === 'stochastic') {
     drawStochasticMotif(ctx, time, ink, signal, quality);
-  } else if (motif === 'factors') {
-    drawFactorsMotif(ctx, time, ink, signal);
+  } else if (motif === 'ito') {
+    drawItoMotif(ctx, time, ink, signal);
   } else {
     drawAttentionMotif(ctx, time, ink, signal);
   }
@@ -525,7 +542,6 @@ export function createKnowledgeShards(
   const activeWidth = isLowPower ? 168 : 512;
   const activeHeight = isLowPower ? 252 : 768;
   const idleInterval = isLowPower ? 1 / 4 : 1 / 6;
-  const activeInterval = isLowPower ? 1 / 3 : 1 / 6;
 
   const makeTier = (exhibit: Exhibit, width: number, height: number): EngravingTier => {
     const staticCanvas = document.createElement('canvas');
@@ -775,7 +791,6 @@ export function createKnowledgeShards(
         const activeNode = activeId
           ? nodes.find((node) => node.id === activeId) ?? null
           : null;
-        let uploadUsed = false;
 
         if (activeNode) {
           if (!activeNode.activeTier) {
@@ -783,10 +798,12 @@ export function createKnowledgeShards(
           }
           const swapping = activeNode.currentTier !== activeNode.activeTier;
           setTier(activeNode, activeNode.activeTier);
-          if (swapping || time - activeNode.lastDrawAt >= activeInterval) {
+          // Focused stele: draw the high-res engraving once after the camera
+          // settles, then keep the texture static while focus remains. Periodic
+          // canvas redraws/uploads at 6 Hz caused visible stutter on the locked stele.
+          if (swapping) {
             drawTier(activeNode.activeTier, activeNode.exhibit, time);
             activeNode.lastDrawAt = time;
-            uploadUsed = true;
           }
         }
 
@@ -796,7 +813,7 @@ export function createKnowledgeShards(
           }
         }
 
-        if (!uploadUsed && !activeNode) {
+        if (!activeNode) {
           let candidate: ShardNode | null = null;
           let oldestOverdue = 0;
           for (const node of nodes) {

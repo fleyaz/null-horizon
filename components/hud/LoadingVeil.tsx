@@ -40,10 +40,10 @@ export default function LoadingVeil() {
 
       <div className="relative text-center">
         <p className="font-display text-2xl font-light tracking-[0.36em] text-ink sm:text-3xl">
-          FRACTAL ABYSS
+          NULL HORIZON
         </p>
         <p className="mt-2 font-mono text-[9px] tracking-[0.32em] text-ink/40">
-          深渊分形井 · 数学观测站
+          MATHEMATICAL OBSERVATORY
         </p>
       </div>
 

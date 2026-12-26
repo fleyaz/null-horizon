@@ -4,7 +4,7 @@ export type ExhibitId =
   | 'euler'
   | 'logistic-mandelbrot'
   | 'bsm'
-  | 'apt'
+  | 'ito'
   | 'transformer';
 
 export type NavSection = 'SANCTUM' | 'ARCHIVE' | 'AXIOM';
@@ -71,6 +71,9 @@ class AbyssStore {
     this.setState({
       cameraPreset: preset,
       activeSection: sectionMap[preset],
+      // Leaving ARCHIVE by any path (camera buttons, wheel, scroll) must clear
+      // the focused exhibit; otherwise non-active steles stay dimmed/transparent.
+      activeExhibitId: preset === 'ARCHIVE' ? this.state.activeExhibitId : null,
       morphOverride: null,
       ...(preset === 'SINGULARITY' ? { axiomOpen: true } : {}),
     });

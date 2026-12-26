@@ -6,26 +6,23 @@ import { useTextScramble } from '@/lib/fx/textScramble';
 import { useAbyssState } from './useAbyssState';
 
 const AXIOMS = [
-  { index: '01', text: '结构先于观测而存在。方程不因被注视而改写。' },
-  { index: '02', text: '混沌并非失序，而是尚未展开的秩序。' },
-  { index: '03', text: '观测者退场之后，形式依然自洽。' },
+  { index: '01', text: 'An isolated singularity has three fates: it can be filled, it can diverge, or it can refuse both.' },
+  { index: '02', text: 'Around an essential singularity, values come arbitrarily close to every complex number.' },
+  { index: '03', text: 'Picard: in every punctured neighborhood, at most one value is omitted; the rest recur infinitely.' },
 ];
 
-const STACK = [
-  'NEXT.JS',
-  'REACT',
-  'THREE.JS',
-  'GLSL',
-  'POSTPROCESSING',
-  'TAILWIND CSS',
-  'LIL-GUI',
+const FOOTER = [
+  'CASORATI–WEIERSTRASS',
+  'PICARD',
+  'LAURENT SERIES',
+  'PUNCTURED NEIGHBORHOOD',
 ];
 
 export default function AxiomModal() {
   const state = useAbyssState();
   const open = state.activeSection === 'AXIOM' && state.axiomOpen;
   const titleRef = useTextScramble<HTMLHeadingElement>(
-    open ? 'ETERNAL INVARIANT' : ''
+    open ? 'ESSENTIAL SINGULARITY' : ''
   );
 
   useEffect(() => {
@@ -53,7 +50,7 @@ export default function AxiomModal() {
 
         <div className="flex items-center justify-between gap-4">
           <span className="font-mono text-[10px] uppercase tracking-[0.28em] text-signal/75 [text-shadow:0_0_14px_rgba(3,5,8,0.95)]">
-            AXIOM // 无人永恒真理
+            AXIOM // 本性奇点
           </span>
           <button
             type="button"
@@ -70,10 +67,10 @@ export default function AxiomModal() {
           ref={titleRef}
           className="mt-4 font-display text-[clamp(2rem,7vw,3rem)] font-light leading-[1.05] tracking-[0.08em] text-ink [text-shadow:0_0_24px_rgba(3,5,8,0.9)] sm:text-[clamp(2.4rem,4.2vw,4.2rem)]"
         >
-          ETERNAL INVARIANT
+          ESSENTIAL SINGULARITY
         </h2>
         <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.22em] text-ink/45 [text-shadow:0_0_12px_rgba(3,5,8,0.95)]">
-          NO OBSERVER · NO WITNESS · ONLY STRUCTURE
+          NOT REMOVABLE · NOT A POLE · NO LIMIT
         </p>
 
         <div className="mt-7 space-y-5">
@@ -90,11 +87,11 @@ export default function AxiomModal() {
         </div>
 
         <p className="mt-7 font-display text-[clamp(1.05rem,1.6vw,1.35rem)] font-light leading-relaxed tracking-[0.06em] text-ink/60 [text-shadow:0_0_18px_rgba(3,5,8,0.95)]">
-          The abyss does not remember. It only remains consistent.
+          At the bottom, no limit exists. At most one value never arrives.
         </p>
 
         <div className="mt-6 font-mono text-[9px] uppercase tracking-[0.2em] text-ink/35 [text-shadow:0_0_12px_rgba(3,5,8,0.95)]">
-          {STACK.join(' · ')}
+          {FOOTER.join(' · ')}
         </div>
       </div>
     </section>
