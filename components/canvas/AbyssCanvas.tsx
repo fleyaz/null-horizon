@@ -148,6 +148,11 @@ export default function AbyssCanvas() {
 
     const onPointerMove = (e: PointerEvent) => {
       updatePointer(e.clientX, e.clientY);
+      if (abyssStore.getState().cameraPreset === 'ZENITH') {
+        abyssStore.setHoveredExhibit(null);
+        renderer.domElement.style.cursor = 'default';
+        return;
+      }
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(shards.pickables, false);
       const hitId = (hits[0]?.object?.userData?.exhibitId as ExhibitId | undefined) ?? null;
@@ -157,6 +162,7 @@ export default function AbyssCanvas() {
 
     const onClick = (e: MouseEvent) => {
       updatePointer(e.clientX, e.clientY);
+      if (abyssStore.getState().cameraPreset === 'ZENITH') return;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(shards.pickables, false);
       const hitId = (hits[0]?.object?.userData?.exhibitId as ExhibitId | undefined) ?? null;
@@ -181,6 +187,7 @@ export default function AbyssCanvas() {
       'BIFURCATION',
       'ARCHIVE',
       'SINGULARITY',
+      'ZENITH',
     ];
     const WHEEL_STEP_THRESHOLD = 220;
     const WHEEL_STEP_COOLDOWN = 550;
@@ -311,8 +318,12 @@ export default function AbyssCanvas() {
         motionActive
       );
       atmosphere.update(elapsed, dt, config, reducedMotion);
+      const isZenith = state.cameraPreset === 'ZENITH';
+      subjectGroup.visible = !isZenith;
+      atmosphere.group.visible = !isZenith;
+      cosmos.setBodiesVisible(!isZenith);
       cosmos.update(elapsed, dt, reducedMotion);
-      blowup.update(elapsed, dt, reducedMotion);
+      blowup.update(elapsed, dt, reducedMotion, isZenith);
       post.updateConfig(config, reducedMotion);
 
       post.render(dt);

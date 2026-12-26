@@ -4,6 +4,7 @@ import { SceneConfig } from '@/lib/config/sceneConfig';
 export interface DistantCosmosHandle {
   group: THREE.Group;
   update: (time: number, dt: number, reducedMotion: boolean) => void;
+  setBodiesVisible: (visible: boolean) => void;
   dispose: () => void;
 }
 
@@ -272,6 +273,10 @@ export function createDistantCosmos(
 
   return {
     group,
+    setBodiesVisible: (visible: boolean) => {
+      planetGroup.visible = visible;
+      satelliteGroup.visible = visible;
+    },
     update: (time: number, dt: number, reducedMotion: boolean) => {
       if (reducedMotion) return;
       const clampedDt = Math.min(dt, 0.05);

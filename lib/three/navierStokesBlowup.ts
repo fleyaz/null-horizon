@@ -3,7 +3,7 @@ import { SceneConfig } from '@/lib/config/sceneConfig';
 
 export interface NavierStokesBlowupHandle {
   group: THREE.Group;
-  update: (time: number, dt: number, reducedMotion: boolean) => void;
+  update: (time: number, dt: number, reducedMotion: boolean, visible?: boolean) => void;
   dispose: () => void;
 }
 
@@ -255,6 +255,7 @@ export function createNavierStokesBlowup(
   group.add(beamMesh);
 
   let animTime = 0;
+  let visibleBlend = 0;
 
   const applyConfig = (cfg: SceneConfig['skyBlowup'], reducedMotion: boolean) => {
     group.position.set(cfg.positionX, cfg.positionY, cfg.positionZ);
@@ -271,10 +272,17 @@ export function createNavierStokesBlowup(
 
   return {
     group,
-    update: (time: number, dt: number, reducedMotion: boolean) => {
-      if (!reducedMotion) animTime += Math.min(dt, 0.05);
+    update: (time: number, dt: number, reducedMotion: boolean, visible = true) => {
+      const safeDt = Math.min(Math.max(dt, 0), 0.05);
+      if (!reducedMotion) animTime += safeDt;
+      const targetVisibility = visible ? 1 : 0;
+      visibleBlend += (targetVisibility - visibleBlend) * (reducedMotion ? 1 : 1 - Math.exp(-safeDt * 4.5));
+      group.visible = visibleBlend > 0.004;
       const cfg = config.skyBlowup;
       applyConfig(cfg, reducedMotion);
+      const fade = visibleBlend;
+      ringMat.uniforms.uIntensity.value = cfg.intensity * fade;
+      beamMat.uniforms.uBeamIntensity.value = cfg.beamIntensity * fade;
       ringMat.uniforms.uTime.value = animTime;
       beamMat.uniforms.uTime.value = reducedMotion ? 0 : animTime;
     },

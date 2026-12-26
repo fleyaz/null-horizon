@@ -3,7 +3,8 @@ export type CameraPresetId =
   | 'MANDELBROT'
   | 'BIFURCATION'
   | 'ARCHIVE'
-  | 'SINGULARITY';
+  | 'SINGULARITY'
+  | 'ZENITH';
 
 export interface CameraPresetConfig {
   position: [number, number, number];
@@ -174,26 +175,29 @@ export const defaultSceneConfig: SceneConfig = {
     viewFxMix: 1,
     transitionGain: 1,
   },
-  // Colossal Navier-Stokes blow-up vortex in the distant starry sky.
+  // First-version sky phenomenon (annular vortex tunnel + diagonal beam),
+  // oversized/cropped so only a megastructure arc enters the ZENITH frame.
   skyBlowup: {
-    positionX: -4,
-    positionY: -3,
-    positionZ: -250,
-    scale: 0.85,
-    intensity: 1,
-    turbulence: 1,
+    positionX: 40,
+    positionY: 80.5,
+    positionZ: -180,
+    scale: 2.4,
+    intensity: 1.5,
+    turbulence: 0,
     rotationSpeed: 1,
     coreGlow: 1,
     beamIntensity: 1,
-    beamAngle: -38,
-    beamWidth: 1,
+    beamAngle: 38,
+    beamWidth: 1.05,
   },
   cameras: {
     VOID: {
+      // Slightly raised target and gentler negative roll lower the upper-right
+      // stele/horizon so it no longer crowds the top edge and nav.
       position: [-4.6, 4.8, 11.6],
-      target: [-3.2, -4.6, -0.6],
+      target: [-3.2, -4.1, -0.6],
       fov: 54,
-      roll: -3.5,
+      roll: -2.0,
       morph: 0.35,
     },
     MANDELBROT: {
@@ -223,6 +227,17 @@ export const defaultSceneConfig: SceneConfig = {
       fov: 74,
       roll: 20,
       morph: 0.85,
+    },
+    // CAM_06: close megastructure over our own planet (No Man's Sky-like).
+    // Camera stays low on the planet; looking slightly down raises the local
+    // horizon to the lower golden third while the oversized sky ring is cropped
+    // off-frame upper-right and the beam enters near the upper golden point.
+    ZENITH: {
+      position: [0, 3, 10],
+      target: [-12.15, -10.05, -88.8],
+      fov: 50,
+      roll: 0,
+      morph: 0.2,
     },
   },
 };

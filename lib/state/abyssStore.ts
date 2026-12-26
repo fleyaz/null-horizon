@@ -66,6 +66,7 @@ class AbyssStore {
       BIFURCATION: 'SANCTUM',
       ARCHIVE: 'ARCHIVE',
       SINGULARITY: 'AXIOM',
+      ZENITH: 'SANCTUM',
     };
     this.setState({
       cameraPreset: preset,

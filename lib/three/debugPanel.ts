@@ -21,6 +21,7 @@ const CAMERA_PRESETS: CameraPresetId[] = [
   'BIFURCATION',
   'ARCHIVE',
   'SINGULARITY',
+  'ZENITH',
 ];
 
 interface CameraProxy {
@@ -234,10 +235,10 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   addSlider(audioFolder, config.audio, 'transitionGain', defaults.audio.transitionGain, 0, 2, 0.01);
 
   const skyFolder = gui.addFolder('NS Sky Blow-up');
-  addSlider(skyFolder, config.skyBlowup, 'positionX', defaults.skyBlowup.positionX, -40, 40, 0.5);
-  addSlider(skyFolder, config.skyBlowup, 'positionY', defaults.skyBlowup.positionY, -40, 40, 0.5);
-  addSlider(skyFolder, config.skyBlowup, 'positionZ', defaults.skyBlowup.positionZ, -340, -180, 1);
-  addSlider(skyFolder, config.skyBlowup, 'scale', defaults.skyBlowup.scale, 0.5, 2, 0.01);
+  addSlider(skyFolder, config.skyBlowup, 'positionX', defaults.skyBlowup.positionX, -40, 90, 0.5);
+  addSlider(skyFolder, config.skyBlowup, 'positionY', defaults.skyBlowup.positionY, -40, 130, 0.5);
+  addSlider(skyFolder, config.skyBlowup, 'positionZ', defaults.skyBlowup.positionZ, -340, -100, 1);
+  addSlider(skyFolder, config.skyBlowup, 'scale', defaults.skyBlowup.scale, 0.5, 3.2, 0.01);
   addSlider(skyFolder, config.skyBlowup, 'intensity', defaults.skyBlowup.intensity, 0, 2, 0.01);
   addSlider(skyFolder, config.skyBlowup, 'turbulence', defaults.skyBlowup.turbulence, 0, 2, 0.01);
   addSlider(skyFolder, config.skyBlowup, 'rotationSpeed', defaults.skyBlowup.rotationSpeed, 0, 3, 0.01);

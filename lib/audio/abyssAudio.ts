@@ -59,6 +59,12 @@ const PROFILES: Record<CameraPresetId, Profile> = {
     radRate: 1.1, radGain: 1.0, master: 1.25, reverb: 1.0,
     fx: { ...NO_FX, singularity: 1 },
   },
+  // CAM_06 ZENITH: open-sky reveal — lighter sub, brighter shimmer/air, wide reverb.
+  ZENITH: {
+    sub: 0.8, wind: 1.2, carrier: 1.05, shimmer: 1.9,
+    radRate: 1.15, radGain: 0.9, master: 1.0, reverb: 1.3,
+    fx: { ...NO_FX },
+  },
 };
 
 const CAMERA_ORDER: CameraPresetId[] = [
@@ -67,6 +73,7 @@ const CAMERA_ORDER: CameraPresetId[] = [
   'BIFURCATION',
   'ARCHIVE',
   'SINGULARITY',
+  'ZENITH',
 ];
 
 // Bifurcation period-doubling cycle: intervals halve 1.2s -> 0.6s -> 0.3s -> 0.15s.

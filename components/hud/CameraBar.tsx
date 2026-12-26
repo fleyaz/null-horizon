@@ -18,6 +18,7 @@ const CAMERAS: CameraMeta[] = [
   { id: 'BIFURCATION', code: 'CAM_03', label: 'BIFURCATION' },
   { id: 'ARCHIVE', code: 'CAM_04', label: 'ARCHIVE' },
   { id: 'SINGULARITY', code: 'CAM_05', label: 'SINGULARITY' },
+  { id: 'ZENITH', code: 'CAM_06', label: 'ZENITH' },
 ];
 
 function CameraButton({ camera, active }: { camera: CameraMeta; active: boolean }) {
