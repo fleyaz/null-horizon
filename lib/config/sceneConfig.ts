@@ -82,6 +82,8 @@ export interface SceneConfig {
     radiationBurstiness: number;
     reverbMix: number;
     scrollSensitivity: number;
+    viewFxMix: number;
+    transitionGain: number;
   };
   cameras: Record<CameraPresetId, CameraPresetConfig>;
 }
@@ -156,6 +158,8 @@ export const defaultSceneConfig: SceneConfig = {
     radiationBurstiness: 0.6,
     reverbMix: 0.53,
     scrollSensitivity: 1,
+    viewFxMix: 1,
+    transitionGain: 1,
   },
   cameras: {
     VOID: {

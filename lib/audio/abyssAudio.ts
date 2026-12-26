@@ -7,22 +7,76 @@ import { abyssStore } from '@/lib/state/abyssStore';
 
 type AudioConfig = SceneConfig['audio'];
 
+interface ViewFxWeights {
+  mandelbrot: number;
+  bifurcation: number;
+  archive: number;
+  singularity: number;
+}
+
 interface Profile {
   sub: number;
   wind: number;
   carrier: number;
   shimmer: number;
   radRate: number;
+  radGain: number;
+  master: number;
+  reverb: number;
+  fx: ViewFxWeights;
 }
 
-// Balance shifts per camera preset. AXIOM's underwater filtering is applied separately.
-const PROFILES: Record<CameraPresetId, Profile> = {
-  VOID: { sub: 1, wind: 1, carrier: 1, shimmer: 1, radRate: 1 },
-  MANDELBROT: { sub: 1, wind: 0.9, carrier: 1.1, shimmer: 1.35, radRate: 1.15 },
-  BIFURCATION: { sub: 1.1, wind: 0.9, carrier: 1.25, shimmer: 1.1, radRate: 1.25 },
-  ARCHIVE: { sub: 0.9, wind: 0.85, carrier: 0.85, shimmer: 0.8, radRate: 0.75 },
-  SINGULARITY: { sub: 1.35, wind: 1.1, carrier: 1.15, shimmer: 1.2, radRate: 1.4 },
+const NO_FX: ViewFxWeights = {
+  mandelbrot: 0,
+  bifurcation: 0,
+  archive: 0,
+  singularity: 0,
 };
+
+// Per-view acoustic identities. AXIOM's underwater filtering is applied separately.
+const PROFILES: Record<CameraPresetId, Profile> = {
+  VOID: {
+    sub: 1.0, wind: 1.1, carrier: 0.9, shimmer: 0.75,
+    radRate: 0.9, radGain: 1.0, master: 1.0, reverb: 1.0, fx: { ...NO_FX },
+  },
+  MANDELBROT: {
+    sub: 0.75, wind: 0.9, carrier: 1.15, shimmer: 2.3,
+    radRate: 1.35, radGain: 0.9, master: 1.9, reverb: 1.35,
+    fx: { ...NO_FX, mandelbrot: 1 },
+  },
+  BIFURCATION: {
+    sub: 1.15, wind: 0.7, carrier: 1.4, shimmer: 0.9,
+    radRate: 1.3, radGain: 1.0, master: 0.7, reverb: 0.9,
+    fx: { ...NO_FX, bifurcation: 1 },
+  },
+  ARCHIVE: {
+    sub: 0.6, wind: 0.3, carrier: 0.45, shimmer: 0.35,
+    radRate: 0.45, radGain: 0.55, master: 1.45, reverb: 0.45,
+    fx: { ...NO_FX, archive: 1 },
+  },
+  SINGULARITY: {
+    sub: 1.5, wind: 0.8, carrier: 1.0, shimmer: 0.9,
+    radRate: 1.1, radGain: 1.0, master: 1.25, reverb: 1.0,
+    fx: { ...NO_FX, singularity: 1 },
+  },
+};
+
+const CAMERA_ORDER: CameraPresetId[] = [
+  'VOID',
+  'MANDELBROT',
+  'BIFURCATION',
+  'ARCHIVE',
+  'SINGULARITY',
+];
+
+// Bifurcation period-doubling cycle: intervals halve 1.2s -> 0.6s -> 0.3s -> 0.15s.
+const PULSE_CYCLE_SECONDS = 20;
+const PULSE_PHASES = [
+  { start: 0, end: 8, period: 1.2, amp: 1.0 },
+  { start: 8, end: 13, period: 0.6, amp: 0.8 },
+  { start: 13, end: 16.5, period: 0.3, amp: 0.65 },
+  { start: 16.5, end: 19.5, period: 0.15, amp: 0.5 },
+];
 
 const UNDERWATER_RAMP = 0.72;
 const UNDERWATER_MAKEUP = 1.15;
@@ -243,6 +297,14 @@ interface EngineGraph {
   microGain: GainNode;
   spaceWetGain: GainNode;
   clickBuffers: AudioBuffer[];
+  noiseBuffer: AudioBuffer;
+  mandelbrotEchoGain: GainNode;
+  fractalShimmerGain: GainNode;
+  pulseFxGain: GainNode;
+  stoneFxGain: GainNode;
+  pressureFxGain: GainNode;
+  scrollNoiseFilter: BiquadFilterNode;
+  scrollNoiseGain: GainNode;
 }
 
 class AudioEngine {
@@ -256,7 +318,16 @@ class AudioEngine {
   private lastTick = 0;
   private nextClickAt = 0;
   private scrollEnergy = 0;
-  private readonly current: Profile = { ...PROFILES.VOID };
+  private lastScrollThumpAt = -Infinity;
+  private lastPreset: CameraPresetId = 'VOID';
+  private pulseActive = false;
+  private pulseCycleStart = 0;
+  private nextPulseAt = 0;
+  private currentFxMix = 1;
+  private readonly current: Profile = {
+    ...PROFILES.VOID,
+    fx: { ...PROFILES.VOID.fx },
+  };
   private readonly lastParams: Record<string, number> = {};
   private disposed = false;
 
@@ -305,6 +376,11 @@ class AudioEngine {
     g.masterGain.gain.linearRampToValueAtTime(target, now + Math.max(0.1, fadeSeconds));
     this.lastParams.master = target;
     this.nextClickAt = now + 0.35;
+    this.lastPreset = abyssStore.getState().cameraPreset;
+    this.pulseActive = false;
+    this.pulseCycleStart = 0;
+    this.nextPulseAt = 0;
+    this.currentFxMix = this.config.audio.viewFxMix;
     this.timer = window.setInterval(() => this.tick(), 40);
     this.tick();
   }
@@ -340,9 +416,21 @@ class AudioEngine {
   }
 
   pulseScroll(amount: number): void {
-    if (!this.enabled) return;
-    const sensitivity = this.config.audio.scrollSensitivity;
-    this.scrollEnergy = clamp(this.scrollEnergy + amount * sensitivity * 2.5, 0, 1.2);
+    const g = this.graph;
+    if (!g || !this.enabled) return;
+    const cfg = this.config.audio;
+    this.scrollEnergy = clamp(
+      this.scrollEnergy + amount * cfg.scrollSensitivity * 3.0,
+      0,
+      1.5
+    );
+    if (g.ctx.state !== 'running') return;
+    const now = g.ctx.currentTime;
+    if (now - this.lastScrollThumpAt > 0.085) {
+      this.lastScrollThumpAt = now;
+      const intensity = clamp(amount / 0.18, 0, 1);
+      this.fireScrollThump(intensity, now + 0.004);
+    }
   }
 
   dispose(): void {
@@ -360,7 +448,11 @@ class AudioEngine {
 
   private masterTarget(): number {
     const cfg = this.config.audio;
-    return clamp(cfg.masterVolume * (this.underwater ? UNDERWATER_MAKEUP : 1), 0, 1.5);
+    return clamp(
+      cfg.masterVolume * this.current.master * (this.underwater ? UNDERWATER_MAKEUP : 1),
+      0,
+      1.5
+    );
   }
 
   private setParam(
@@ -400,16 +492,28 @@ class AudioEngine {
     if (!g || this.disposed) return;
     const ctx = g.ctx;
     const now = ctx.currentTime;
-    const dt = this.lastTick === 0 ? 0.04 : clamp(now - this.lastTick, 0.005, 0.1);
+    // Allow larger tick gaps under main-thread jank so smoothing/decay still track audio time.
+    const dt = this.lastTick === 0 ? 0.04 : clamp(now - this.lastTick, 0.005, 0.25);
     this.lastTick = now;
 
-    this.scrollEnergy *= Math.exp(-dt / 1.1);
+    this.scrollEnergy *= Math.exp(-dt / 1.4);
     if (this.scrollEnergy < 0.001) this.scrollEnergy = 0;
     const energy = this.scrollEnergy;
 
     const state = abyssStore.getState();
     const underwaterNow = state.activeSection === 'AXIOM';
     if (underwaterNow !== this.underwater) this.setUnderwater(underwaterNow, now);
+
+    // Tuning sweep on camera change (never on engine start or re-selecting same preset).
+    if (state.cameraPreset !== this.lastPreset) {
+      const previous = this.lastPreset;
+      this.lastPreset = state.cameraPreset;
+      if (ctx.state === 'running' && this.enabled) {
+        const delta =
+          CAMERA_ORDER.indexOf(state.cameraPreset) - CAMERA_ORDER.indexOf(previous);
+        if (delta !== 0) this.fireTransitionSweep(delta > 0, now);
+      }
+    }
 
     const profile = PROFILES[state.cameraPreset];
     const k = 1 - Math.exp(-dt * 2.5);
@@ -418,57 +522,104 @@ class AudioEngine {
     this.current.carrier += (profile.carrier - this.current.carrier) * k;
     this.current.shimmer += (profile.shimmer - this.current.shimmer) * k;
     this.current.radRate += (profile.radRate - this.current.radRate) * k;
+    this.current.radGain += (profile.radGain - this.current.radGain) * k;
+    this.current.master += (profile.master - this.current.master) * k;
+    this.current.reverb += (profile.reverb - this.current.reverb) * k;
+    this.current.fx.mandelbrot +=
+      (profile.fx.mandelbrot - this.current.fx.mandelbrot) * k;
+    this.current.fx.bifurcation +=
+      (profile.fx.bifurcation - this.current.fx.bifurcation) * k;
+    this.current.fx.archive += (profile.fx.archive - this.current.fx.archive) * k;
+    this.current.fx.singularity +=
+      (profile.fx.singularity - this.current.fx.singularity) * k;
 
     const cfg = this.config.audio;
+    this.currentFxMix += (cfg.viewFxMix - this.currentFxMix) * k;
+    const fxMix = this.currentFxMix;
     if (this.enabled) {
       this.setParam('master', g.masterGain.gain, this.masterTarget(), now, 0.15);
     }
     this.setParam(
       'sub',
       g.subBus.gain,
-      cfg.subGain * this.current.sub * (1 + 0.35 * energy),
+      cfg.subGain * this.current.sub * (1 + 0.5 * energy),
       now,
       0.08
     );
     this.setParam(
       'wind',
       g.windBus.gain,
-      cfg.windGain * this.current.wind * (1 + 0.2 * energy) * 0.16,
+      cfg.windGain * this.current.wind * (1 + 0.25 * energy) * 0.16,
       now,
       0.08
     );
     this.setParam(
       'carrier',
       g.carrierBus.gain,
-      cfg.carrierGain * this.current.carrier * (1 + 0.55 * energy) * 0.09,
+      cfg.carrierGain * this.current.carrier * (1 + 0.8 * energy) * 0.09,
       now,
       0.08
     );
     this.setParam(
       'ring',
       g.ringLevel.gain,
-      cfg.carrierGain * this.current.carrier * (1 + 0.5 * energy) * 0.11,
+      cfg.carrierGain * this.current.carrier * (1 + 0.65 * energy) * 0.11,
       now,
       0.08
     );
     this.setParam(
       'shimmer',
       g.shimmerBus.gain,
-      cfg.shimmerGain * this.current.shimmer * (1 + 0.5 * energy) * 0.015,
+      cfg.shimmerGain * this.current.shimmer * (1 + 0.7 * energy) * 0.015,
       now,
       0.08
     );
-    this.setParam('reverb', g.spaceWetGain.gain, cfg.reverbMix * 0.5, now, 0.12);
+    this.setParam(
+      'reverb',
+      g.spaceWetGain.gain,
+      cfg.reverbMix * 0.5 * this.current.reverb * (1 + 0.25 * energy),
+      now,
+      0.12
+    );
     this.setParam(
       'micro',
       g.microGain.gain,
-      cfg.radiationMicroGain * 0.05 * (1 + 1.2 * energy),
+      cfg.radiationMicroGain * 0.05 * (1 + 1.8 * energy),
       now,
       0.08
     );
-    this.setParam('radLevel', g.radiationBus.gain, cfg.radiationGain, now, 0.08);
+    this.setParam(
+      'radLevel',
+      g.radiationBus.gain,
+      cfg.radiationGain * this.current.radGain,
+      now,
+      0.08
+    );
 
-    if (ctx.state === 'running') this.scheduleClicks(now, energy, cfg);
+    // Dedicated per-view layers follow fx weight × viewFxMix. Both are smoothed
+    // in JS above, so set the gains directly (repeated setTargetAtTime retargeting
+    // on transient-heavy buses can leave a stale scheduled value behind).
+    g.mandelbrotEchoGain.gain.value = this.current.fx.mandelbrot * fxMix * 0.9;
+    g.fractalShimmerGain.gain.value = this.current.fx.mandelbrot * fxMix * 0.045;
+    g.pulseFxGain.gain.value = this.current.fx.bifurcation * fxMix * 0.95;
+    g.stoneFxGain.gain.value = this.current.fx.archive * fxMix * 0.11;
+    g.pressureFxGain.gain.value = this.current.fx.singularity * fxMix * 0.18;
+
+    // Scroll-driven zoom whoosh: pitch and level rise with wheel energy.
+    const whooshDrive = Math.min(energy, 1.2);
+    this.setParam(
+      'scrollFreq',
+      g.scrollNoiseFilter.frequency,
+      420 + 2300 * whooshDrive,
+      now,
+      0.07
+    );
+    this.setParam('scrollGain', g.scrollNoiseGain.gain, 0.034 * energy, now, 0.06);
+
+    if (ctx.state === 'running') {
+      this.scheduleClicks(now, energy, cfg);
+      this.schedulePulses(now, fxMix);
+    }
   }
 
   private scheduleClicks(now: number, energy: number, cfg: AudioConfig): void {
@@ -481,20 +632,23 @@ class AudioEngine {
       0.05,
       cfg.radiationRate *
         this.current.radRate *
-        (1 + 1.8 * energy) *
+        (1 + 3.2 * energy) *
         slowWave *
         (this.lowPower ? 0.85 : 1)
     );
 
     let guard = 0;
-    while (this.nextClickAt < horizon && guard++ < 48) {
+    while (this.nextClickAt < horizon && guard++ < 64) {
       const t = this.nextClickAt;
       const burstChance =
-        cfg.radiationBurstiness * (0.55 + 0.45 * energy) * (0.4 + 0.6 * slowWave);
+        cfg.radiationBurstiness * (0.55 + 0.65 * energy) * (0.4 + 0.6 * slowWave);
       const gap = () => 0.01 + -Math.log(1 - Math.random()) / baseRate;
 
       if (Math.random() < burstChance) {
-        const count = 2 + Math.floor(Math.random() * 7);
+        const minCount = 2 + Math.floor(3 * energy);
+        const maxCount = Math.min(16, 8 + Math.floor(6 * energy));
+        const count =
+          minCount + Math.floor(Math.random() * (maxCount - minCount + 1));
         let ct = Math.max(t, now + 0.004);
         for (let i = 0; i < count; i++) {
           this.fireClick(ct, energy);
@@ -515,7 +669,8 @@ class AudioEngine {
     const buffer = g.clickBuffers[Math.floor(Math.random() * g.clickBuffers.length)];
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = 0.82 + Math.random() * 0.42;
+    source.playbackRate.value =
+      (0.82 + Math.random() * 0.42) * (1 + 0.35 * energy);
 
     const panner = ctx.createStereoPanner();
     panner.pan.value = Math.random() * 1.7 - 0.85;
@@ -523,7 +678,7 @@ class AudioEngine {
     const amp = ctx.createGain();
     const snap = Math.random() < 0.07 ? 1.6 : 1;
     amp.gain.value =
-      (0.045 + 0.21 * Math.pow(Math.random(), 1.8)) * snap * (1 + 0.35 * energy);
+      (0.045 + 0.21 * Math.pow(Math.random(), 1.8)) * snap * (1 + 0.6 * energy);
 
     source.connect(panner);
     panner.connect(amp);
@@ -536,6 +691,141 @@ class AudioEngine {
     const startAt = Math.max(time, ctx.currentTime + 0.002);
     source.start(startAt);
     source.stop(startAt + buffer.duration / source.playbackRate.value + 0.02);
+  }
+
+  private schedulePulses(now: number, fxMix: number): void {
+    const g = this.graph;
+    if (!g) return;
+    const weight = this.current.fx.bifurcation * fxMix;
+    if (weight <= 0.02) {
+      this.pulseActive = false;
+      this.nextPulseAt = 0;
+      return;
+    }
+    if (!this.pulseActive) {
+      this.pulseActive = true;
+      this.pulseCycleStart = now;
+      this.nextPulseAt = now + 0.25;
+    }
+    const horizon = now + 0.16;
+    let guard = 0;
+    while (this.nextPulseAt < horizon && guard++ < 12) {
+      const cycleT =
+        ((((this.nextPulseAt - this.pulseCycleStart) % PULSE_CYCLE_SECONDS) +
+          PULSE_CYCLE_SECONDS) %
+          PULSE_CYCLE_SECONDS);
+      const phase = PULSE_PHASES.find((p) => cycleT >= p.start && cycleT < p.end);
+      if (!phase) {
+        const cycleIndex = Math.floor(
+          (this.nextPulseAt - this.pulseCycleStart) / PULSE_CYCLE_SECONDS
+        );
+        this.nextPulseAt =
+          this.pulseCycleStart + (cycleIndex + 1) * PULSE_CYCLE_SECONDS;
+        continue;
+      }
+      this.firePulse(0.14 * phase.amp, Math.max(this.nextPulseAt, now + 0.004));
+      this.nextPulseAt += phase.period;
+    }
+  }
+
+  private firePulse(amp: number, time: number): void {
+    const g = this.graph;
+    if (!g) return;
+    const ctx = g.ctx;
+    const t = Math.max(time, ctx.currentTime + 0.002);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(64, t);
+    osc.frequency.exponentialRampToValueAtTime(44, t + 0.18);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(amp, t + 0.008);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    osc.connect(env);
+    env.connect(g.pulseFxGain);
+    osc.start(t);
+    osc.stop(t + 0.32);
+    osc.onended = () => {
+      osc.disconnect();
+      env.disconnect();
+    };
+  }
+
+  private fireScrollThump(intensity: number, time: number): void {
+    const g = this.graph;
+    if (!g) return;
+    const ctx = g.ctx;
+    const t = Math.max(time, ctx.currentTime + 0.002);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(74, t);
+    osc.frequency.exponentialRampToValueAtTime(46, t + 0.14);
+    const env = ctx.createGain();
+    const peak = 0.045 + 0.06 * clamp(intensity, 0, 1);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    osc.connect(env);
+    env.connect(g.inputBus);
+    osc.start(t);
+    osc.stop(t + 0.26);
+    osc.onended = () => {
+      osc.disconnect();
+      env.disconnect();
+    };
+  }
+
+  private fireTransitionSweep(down: boolean, time: number): void {
+    const g = this.graph;
+    if (!g) return;
+    const level = this.config.audio.transitionGain;
+    if (level <= 0.001) return;
+    const ctx = g.ctx;
+    const t = Math.max(time, ctx.currentTime + 0.005);
+
+    const src = ctx.createBufferSource();
+    src.buffer = g.noiseBuffer;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.3;
+    const f0 = down ? 1900 : 420;
+    const f1 = down ? 420 : 1700;
+    filter.frequency.setValueAtTime(f0, t);
+    filter.frequency.exponentialRampToValueAtTime(f1, t + 0.8);
+    const env = ctx.createGain();
+    const peak = 0.11 * level;
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.16);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+    src.connect(filter);
+    filter.connect(env);
+    env.connect(g.inputBus);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + 0.95);
+    src.onended = () => {
+      src.disconnect();
+      filter.disconnect();
+      env.disconnect();
+    };
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(58, t);
+    osc.frequency.exponentialRampToValueAtTime(42, t + 0.25);
+    const thumpEnv = ctx.createGain();
+    const thumpPeak = 0.06 * level;
+    thumpEnv.gain.setValueAtTime(0.0001, t);
+    thumpEnv.gain.linearRampToValueAtTime(thumpPeak, t + 0.01);
+    thumpEnv.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    osc.connect(thumpEnv);
+    thumpEnv.connect(g.inputBus);
+    osc.start(t);
+    osc.stop(t + 0.36);
+    osc.onended = () => {
+      osc.disconnect();
+      thumpEnv.disconnect();
+    };
   }
 
   private buildGraph(ctx: AudioContext): EngineGraph {
@@ -560,6 +850,7 @@ class AudioEngine {
       startOsc(osc, rate);
       return osc;
     };
+    const noiseBuffer = createWhiteNoiseBuffer(ctx, this.lowPower ? 1.8 : 2.5, 0.5);
 
     // Master chain: input bus -> dry / underwater split -> masterGain -> limiter -> destination.
     const inputBus = ctx.createGain();
@@ -638,21 +929,21 @@ class AudioEngine {
       { f: 65.4, g: 0.18, lfo: 0.067, pan: -0.06 },
       { f: 87.3, g: 0.12, lfo: 0.103, pan: 0.1 },
     ];
+    // One oscillator per sub tone (centered, light pan) avoids the slow mono
+    // cancellation that two opposite detuned L/R voices produce when folded down.
     for (const tone of subTones) {
-      for (const side of [-1, 1]) {
-        const osc = ctx.createOscillator();
-        osc.setPeriodicWave(subWave);
-        osc.frequency.value = tone.f + side * 0.05;
-        const amp = ctx.createGain();
-        amp.gain.value = tone.g * 0.55;
-        lfoTo(amp.gain, tone.lfo, tone.g * 0.45, tone.g * 0.55);
-        const panner = ctx.createStereoPanner();
-        panner.pan.value = tone.pan + side * 0.1;
-        osc.connect(amp);
-        amp.connect(panner);
-        panner.connect(subSwell);
-        startOsc(osc, tone.f);
-      }
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(subWave);
+      osc.frequency.value = tone.f;
+      const amp = ctx.createGain();
+      amp.gain.value = tone.g * 0.6;
+      lfoTo(amp.gain, tone.lfo, tone.g * 0.4, tone.g * 0.6);
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = tone.pan;
+      osc.connect(amp);
+      amp.connect(panner);
+      panner.connect(subSwell);
+      startOsc(osc, tone.f);
     }
 
     // --- Cosmic wind (pink noise bands) ---
@@ -722,7 +1013,7 @@ class AudioEngine {
 
     // Ring-modulated static: band-limited noise swelled slowly (~0.7Hz).
     const ringNoise = ctx.createBufferSource();
-    ringNoise.buffer = createWhiteNoiseBuffer(ctx, 3, 0.5);
+    ringNoise.buffer = noiseBuffer;
     ringNoise.loop = true;
     ringNoise.start(now);
     const ringFilter = ctx.createBiquadFilter();
@@ -803,6 +1094,147 @@ class AudioEngine {
 
     const clickBuffers = createClickBuffers(ctx, this.lowPower ? 8 : 14);
 
+    // --- Mandelbrot: ping-pong fractal echoes + crystal partials ---
+    const echoIn = ctx.createGain();
+    const shimmerEchoTap = ctx.createGain();
+    shimmerEchoTap.gain.value = 0.55;
+    shimmerBus.connect(shimmerEchoTap);
+    shimmerEchoTap.connect(echoIn);
+    const radEchoTap = ctx.createGain();
+    radEchoTap.gain.value = 0.25;
+    radiationBus.connect(radEchoTap);
+    radEchoTap.connect(echoIn);
+
+    const delayL = ctx.createDelay(1);
+    delayL.delayTime.value = 0.235;
+    const delayR = ctx.createDelay(1);
+    delayR.delayTime.value = 0.353;
+    const echoFeedback = ctx.createGain();
+    echoFeedback.gain.value = 0.3;
+    echoIn.connect(delayL);
+    delayL.connect(delayR);
+    delayR.connect(echoFeedback);
+    echoFeedback.connect(delayL);
+
+    const echoOut = ctx.createGain();
+    const echoPanL = ctx.createStereoPanner();
+    echoPanL.pan.value = -0.7;
+    const echoPanR = ctx.createStereoPanner();
+    echoPanR.pan.value = 0.7;
+    delayL.connect(echoPanL);
+    echoPanL.connect(echoOut);
+    delayR.connect(echoPanR);
+    echoPanR.connect(echoOut);
+    const mandelbrotEchoGain = ctx.createGain();
+    mandelbrotEchoGain.gain.value = 0;
+    echoOut.connect(mandelbrotEchoGain);
+    mandelbrotEchoGain.connect(inputBus);
+
+    const fractalShimmerGain = ctx.createGain();
+    fractalShimmerGain.gain.value = 0;
+    fractalShimmerGain.connect(inputBus);
+    const fractalSend = ctx.createGain();
+    fractalSend.gain.value = 0.5;
+    fractalShimmerGain.connect(fractalSend);
+    fractalSend.connect(spaceConvolver);
+    const crystalPartials = [
+      { f: 2420, g: 0.3, lfo: 0.077, pan: -0.35 },
+      { f: 3630, g: 0.22, lfo: 0.093, pan: 0.4 },
+    ];
+    const crystalCount = this.lowPower ? 1 : crystalPartials.length;
+    for (let i = 0; i < crystalCount; i++) {
+      const partial = crystalPartials[i];
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = partial.f;
+      const amp = ctx.createGain();
+      amp.gain.value = partial.g * 0.4;
+      lfoTo(amp.gain, partial.lfo, partial.g * 0.4, partial.g * 0.4);
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = partial.pan;
+      osc.connect(amp);
+      amp.connect(panner);
+      panner.connect(fractalShimmerGain);
+      startOsc(osc, partial.f);
+    }
+
+    // --- Bifurcation: period-doubling pulse bus ---
+    const pulseFxGain = ctx.createGain();
+    pulseFxGain.gain.value = 0;
+    pulseFxGain.connect(inputBus);
+    const pulseSend = ctx.createGain();
+    pulseSend.gain.value = 0.1;
+    pulseFxGain.connect(pulseSend);
+    pulseSend.connect(spaceConvolver);
+
+    // --- Archive: warm stone-room resonance (196 Hz near-frequency slow beating) ---
+    const stoneFxGain = ctx.createGain();
+    stoneFxGain.gain.value = 0;
+    stoneFxGain.connect(inputBus);
+    const stoneLowpass = ctx.createBiquadFilter();
+    stoneLowpass.type = 'lowpass';
+    stoneLowpass.frequency.value = 480;
+    stoneLowpass.Q.value = 0.7;
+    const stoneToneGain = ctx.createGain();
+    stoneToneGain.gain.value = 0.7;
+    lfoTo(stoneToneGain.gain, 0.11, 0.25, 0.7);
+    stoneToneGain.connect(stoneLowpass);
+    stoneLowpass.connect(stoneFxGain);
+    const stoneFreqs = this.lowPower ? [196] : [196, 196.7];
+    for (const f of stoneFreqs) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const amp = ctx.createGain();
+      amp.gain.value = 0.4;
+      osc.connect(amp);
+      amp.connect(stoneToneGain);
+      startOsc(osc, f);
+    }
+
+    // --- Singularity: deep pressure layer ---
+    const pressureFxGain = ctx.createGain();
+    pressureFxGain.gain.value = 0;
+    pressureFxGain.connect(inputBus);
+    const pressureSend = ctx.createGain();
+    pressureSend.gain.value = 0.25;
+    pressureFxGain.connect(pressureSend);
+    pressureSend.connect(spaceConvolver);
+    const pressureToneGain = ctx.createGain();
+    pressureToneGain.gain.value = 0.65;
+    lfoTo(pressureToneGain.gain, 0.07, 0.35, 0.65);
+    pressureToneGain.connect(pressureFxGain);
+    const pressureFreqs = this.lowPower ? [30.5] : [30.5, 36.8];
+    for (const f of pressureFreqs) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      const amp = ctx.createGain();
+      amp.gain.value = 0.5;
+      osc.connect(amp);
+      amp.connect(pressureToneGain);
+      startOsc(osc, f);
+    }
+
+    // --- Scroll-driven zoom whoosh ---
+    const scrollNoiseFilter = ctx.createBiquadFilter();
+    scrollNoiseFilter.type = 'bandpass';
+    scrollNoiseFilter.frequency.value = 420;
+    scrollNoiseFilter.Q.value = 1.15;
+    const scrollNoiseGain = ctx.createGain();
+    scrollNoiseGain.gain.value = 0;
+    const scrollNoise = ctx.createBufferSource();
+    scrollNoise.buffer = noiseBuffer;
+    scrollNoise.loop = true;
+    scrollNoise.connect(scrollNoiseFilter);
+    scrollNoiseFilter.connect(scrollNoiseGain);
+    scrollNoiseGain.connect(inputBus);
+    const scrollSend = ctx.createGain();
+    scrollSend.gain.value = 0.2;
+    scrollNoiseGain.connect(scrollSend);
+    scrollSend.connect(spaceConvolver);
+    scrollNoise.start(now);
+
     return {
       ctx,
       inputBus,
@@ -822,6 +1254,14 @@ class AudioEngine {
       microGain,
       spaceWetGain,
       clickBuffers,
+      noiseBuffer,
+      mandelbrotEchoGain,
+      fractalShimmerGain,
+      pulseFxGain,
+      stoneFxGain,
+      pressureFxGain,
+      scrollNoiseFilter,
+      scrollNoiseGain,
     };
   }
 }

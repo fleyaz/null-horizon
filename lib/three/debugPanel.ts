@@ -230,6 +230,8 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   addSlider(audioFolder, config.audio, 'radiationBurstiness', defaults.audio.radiationBurstiness, 0, 1, 0.01);
   addSlider(audioFolder, config.audio, 'reverbMix', defaults.audio.reverbMix, 0, 1, 0.01);
   addSlider(audioFolder, config.audio, 'scrollSensitivity', defaults.audio.scrollSensitivity, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'viewFxMix', defaults.audio.viewFxMix, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'transitionGain', defaults.audio.transitionGain, 0, 2, 0.01);
 
   actions.open();
   camerasFolder.open();
