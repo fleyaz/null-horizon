@@ -35,7 +35,7 @@ The system SHALL support smooth damped camera transitions across five presets (`
 - **THEN** primary HUD labels and exhibit titles execute a brief electronic signal scramble-decode animation, respecting `prefers-reduced-motion`.
 
 ### Requirement: Live Art-Direction Debug Panel (`/?debug`)
-The system SHALL expose a `lil-gui` tuning panel when `?debug` is present in the URL (development builds), bound directly to `sceneConfig.ts`, supporting real-time adjustment of all five camera presets (position, target, FOV, roll, morph), shard orbit/rig parameters, well, morph, post-processing, lighting, parallax, and vertigo values, plus a `Copy Config JSON` export action.
+The system SHALL expose a `lil-gui` tuning panel when `?debug` is present in the URL (development builds), bound directly to `sceneConfig.ts`, supporting real-time adjustment of all five camera presets (position, target, FOV, roll, morph), shard orbit/rig parameters, well, morph, post-processing, lighting, parallax, vertigo, ambient audio, and sky blow-up values, plus a `Copy Config JSON` export action.
 
 #### Scenario: Exporting tuned configuration
 - **WHEN** the user adjusts parameters in `/?debug` and clicks `Copy Config JSON`
