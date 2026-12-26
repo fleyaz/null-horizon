@@ -210,13 +210,11 @@ export const defaultSceneConfig: SceneConfig = {
       morph: 0.0,
     },
     BIFURCATION: {
-      // Viewed across from the opposite side, looking rightward so the sky
-      // megastructure sits on the left while the bifurcation tree/steles hold
-      // the centre-right of the frame.
-      position: [-8.5, 1.8, 11.5],
-      target: [-1.95, 1.7, 0.16],
-      fov: 32,
-      roll: 4,
+      // Front-on, centered view of the fractal manifold and orbiting steles.
+      position: [0, 2.2, 13],
+      target: [0, 1.9, 0],
+      fov: 36,
+      roll: 0,
       morph: 1.0,
     },
     ARCHIVE: {

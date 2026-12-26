@@ -13,7 +13,7 @@ import { createKnowledgeShards } from '@/lib/three/knowledgeShards';
 import { createAtmosphere } from '@/lib/three/atmosphere';
 import { createCameraDirector } from '@/lib/three/cameraDirector';
 import { createPostEffects } from '@/lib/three/postEffects';
-import { loadAppliedConfig } from '@/lib/three/debugPersistence';
+import { purgeLegacyConfigStorage } from '@/lib/three/debugPersistence';
 import { abyssAudio } from '@/lib/audio/abyssAudio';
 
 export default function AbyssCanvas() {
@@ -26,10 +26,10 @@ export default function AbyssCanvas() {
     const params = new URLSearchParams(window.location.search);
     const debugEnabled =
       params.has('debug') && process.env.NODE_ENV !== 'production';
+    // Source defaults are the single source of truth; browser-local applied
+    // snapshots from older builds are purged and never loaded.
+    purgeLegacyConfigStorage();
     const config: SceneConfig = structuredClone(defaultSceneConfig);
-    // Normal and debug pages both start from the last explicitly applied config;
-    // unsaved debug previews are intentionally not persisted.
-    loadAppliedConfig(config);
     abyssAudio.attachConfig(config);
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     const isNarrow = window.innerWidth <= 820;

@@ -6,11 +6,11 @@ Give each of the five camera presets a distinct cinematic lens language — foca
 ## Requirements
 
 ### Requirement: Per-Preset Lens Language
-Each camera preset SHALL use a distinct position, look target, vertical FOV, and roll. MANDELBROT SHALL sit on the central vertical axis looking straight down with zero roll for a centered symmetric top-down view. BIFURCATION looks across the abyss with the manifold centre/right and sky megastructure on the left; ZENITH gives it full presence.
+Each camera preset SHALL use a distinct position, look target, vertical FOV, and roll. MANDELBROT SHALL sit on the central vertical axis looking straight down with zero roll for a centered symmetric top-down view. BIFURCATION SHALL face the fractal manifold and steles head-on from the front with zero roll. ZENITH gives the sky megastructure full presence.
 
 #### Scenario: Distinct framing per preset
 - **WHEN** the user selects each camera preset in turn
-- **THEN** each settled view exhibits its configured focal length, subject placement, and roll, with `MANDELBROT` intentionally centered and symmetric while the other presets keep asymmetric compositions
+- **THEN** each settled view exhibits its configured focal length, subject placement, and roll, with `MANDELBROT` intentionally centered top-down and `BIFURCATION` centered front-on while the other presets keep their asymmetric compositions
 
 #### Scenario: VOID and MANDELBROT framing
 - **WHEN** the camera settles on `VOID` or `MANDELBROT`
@@ -18,7 +18,7 @@ Each camera preset SHALL use a distinct position, look target, vertical FOV, and
 
 #### Scenario: BIFURCATION framing
 - **WHEN** the camera settles on `BIFURCATION`
-- **THEN** the medium-telephoto view looks rightward across the abyss with the bifurcation manifold and steles composed on the centre/right and the faint sky megastructure occupying the left background
+- **THEN** the medium field of view sits in front on the center line (`position [0, 2.2, 13]`, `target [0, 1.9, 0]`, FOV 36, roll 0) facing the fractal manifold and orbiting steles head-on
 
 #### Scenario: ARCHIVE and SINGULARITY framing
 - **WHEN** the camera settles on `ARCHIVE` or `SINGULARITY`
@@ -47,7 +47,7 @@ For viewports narrower than the 16:9 reference aspect ratio, the system SHALL wi
 - **THEN** the settled preset framing retains at least the horizontal coverage of the 16:9 reference without cropping the subject or distant bodies
 
 ### Requirement: Preserved Camera Controls and Accessibility
-Existing camera behavior SHALL be preserved: the `LOCK CAM` state SHALL continue to prevent wheel-driven preset changes while scroll still advances the fractal zoom, pointer parallax SHALL remain layered on top of the damped camera, and `prefers-reduced-motion` SHALL snap transitions directly to the target framing with pointer parallax disabled.
+Existing camera behaviors SHALL stay: `LOCK CAM` prevents wheel-driven preset changes while scroll still advances fractal zoom; pointer parallax SHALL remain layered on other presets but SHALL be disabled on `MANDELBROT` so its central-axis framing stays fixed; `prefers-reduced-motion` SHALL snap transitions and disable parallax.
 
 #### Scenario: Locked camera with scroll
 - **WHEN** `LOCK CAM` is active and the user scrolls
@@ -56,3 +56,7 @@ Existing camera behavior SHALL be preserved: the `LOCK CAM` state SHALL continue
 #### Scenario: Reduced motion preset switch
 - **WHEN** `prefers-reduced-motion` is enabled and the user changes presets
 - **THEN** the camera moves immediately to the target framing with no parallax drift
+
+#### Scenario: MANDELBROT holds central axis against pointer
+- **WHEN** `MANDELBROT` is active and the user moves the pointer
+- **THEN** the camera and subject parallax stay centered on the vertical axis with no mouse-follow drift

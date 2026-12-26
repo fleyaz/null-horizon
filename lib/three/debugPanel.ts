@@ -7,8 +7,7 @@ import {
 import { abyssStore } from '@/lib/state/abyssStore';
 import {
   applyConfigOverrides,
-  clearAppliedConfig,
-  saveAppliedConfig,
+  purgeLegacyConfigStorage,
 } from './debugPersistence';
 
 export interface DebugPanelHandle {
@@ -100,27 +99,27 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
 
   const morphProxy = { morphOverride: -1 };
 
-  let applyCtrl: Controller | null = null;
-  let applyFeedbackTimer: number | null = null;
+  let copyCtrl: Controller | null = null;
+  let copyFeedbackTimer: number | null = null;
 
   const stateProxy = {
-    applyConfig: () => {
-      saveAppliedConfig(config);
-      if (applyFeedbackTimer !== null) window.clearTimeout(applyFeedbackTimer);
-      applyCtrl?.name('APPLIED ✓');
-      applyFeedbackTimer = window.setTimeout(() => {
-        applyCtrl?.name('Apply Config');
-        applyFeedbackTimer = null;
-      }, 1400);
-    },
     copyConfigJson: () => {
       const json = JSON.stringify(config, null, 2);
       navigator.clipboard?.writeText(json).catch(() => {});
-      console.log('[debug] config JSON\n' + json);
+      console.log(
+        '[debug] Copied working config JSON. Paste it to Claude to update lib/config/sceneConfig.ts defaults.\n' +
+          json
+      );
+      if (copyFeedbackTimer !== null) window.clearTimeout(copyFeedbackTimer);
+      copyCtrl?.name('COPIED — GIVE JSON TO CLAUDE');
+      copyFeedbackTimer = window.setTimeout(() => {
+        copyCtrl?.name('Copy Config JSON');
+        copyFeedbackTimer = null;
+      }, 2400);
     },
     resetDefaults: () => {
       applyConfigOverrides(config, structuredClone(defaultSceneConfig));
-      clearAppliedConfig();
+      purgeLegacyConfigStorage();
       for (const id of CAMERA_PRESETS) syncCameraProxy(id);
       morphProxy.morphOverride = -1;
       abyssStore.setMorphOverride(null);
@@ -129,7 +128,9 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   };
 
   const actions = gui.addFolder('Director Actions');
-  applyCtrl = actions.add(stateProxy, 'applyConfig').name('Apply Config');
+  copyCtrl = actions.add(stateProxy, 'copyConfigJson').name('Copy Config JSON');
+  copyCtrl.domElement.title =
+    'Copy current working config JSON and give it to Claude to write into sceneConfig.ts';
   const morphCtrl = actions.add(morphProxy, 'morphOverride', -1, 1, 0.01).name('uMorph (-1=auto)');
   morphCtrl.onChange((v: number) => {
     abyssStore.setMorphOverride(v < 0 ? null : v);
@@ -139,7 +140,6 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
     abyssStore.setMorphOverride(null);
     morphCtrl.updateDisplay();
   });
-  actions.add(stateProxy, 'copyConfigJson').name('Copy Config JSON');
   actions.add(stateProxy, 'resetDefaults').name('Reset Defaults');
 
   const camerasFolder = gui.addFolder('Cameras');
@@ -272,7 +272,7 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
 
   return {
     dispose: () => {
-      if (applyFeedbackTimer !== null) window.clearTimeout(applyFeedbackTimer);
+      if (copyFeedbackTimer !== null) window.clearTimeout(copyFeedbackTimer);
       gui.destroy();
     },
   };

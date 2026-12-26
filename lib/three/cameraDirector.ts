@@ -186,12 +186,16 @@ export function createCameraDirector(
 
       // Update pointer parallax and subject rotation first so the stele-relative
       // focus frame below reads the same transform that will be rendered.
+      // MANDELBROT sits on the central axis and must stay locked against pointer
+      // movement; other presets keep layered parallax.
+      const parallaxTargetX = preset === 'MANDELBROT' ? 0 : pointerX;
+      const parallaxTargetY = preset === 'MANDELBROT' ? 0 : pointerY;
       const parallaxDamp = reducedMotion
         ? 1
         : 1 - Math.exp(-config.parallax.damping * clampedDt);
 
-      smoothPointerX = THREE.MathUtils.lerp(smoothPointerX, pointerX, parallaxDamp);
-      smoothPointerY = THREE.MathUtils.lerp(smoothPointerY, pointerY, parallaxDamp);
+      smoothPointerX = THREE.MathUtils.lerp(smoothPointerX, parallaxTargetX, parallaxDamp);
+      smoothPointerY = THREE.MathUtils.lerp(smoothPointerY, parallaxTargetY, parallaxDamp);
 
       if (!reducedMotion) {
         subjectGroup.rotation.y = THREE.MathUtils.lerp(
