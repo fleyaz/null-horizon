@@ -13,6 +13,7 @@ import { createAtmosphere } from '@/lib/three/atmosphere';
 import { createCameraDirector } from '@/lib/three/cameraDirector';
 import { createPostEffects } from '@/lib/three/postEffects';
 import { loadSavedDebugConfig } from '@/lib/three/debugPersistence';
+import { abyssAudio } from '@/lib/audio/abyssAudio';
 
 export default function AbyssCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -28,6 +29,7 @@ export default function AbyssCanvas() {
     if (debugEnabled) {
       loadSavedDebugConfig(config);
     }
+    abyssAudio.attachConfig(config);
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     const isNarrow = window.innerWidth <= 820;
     const isLowPower = isCoarse || isNarrow;
@@ -188,6 +190,7 @@ export default function AbyssCanvas() {
       e.preventDefault();
       const pulse = Math.min(Math.abs(e.deltaY) * 0.0009, 0.18);
       zoomPulse = Math.min(zoomPulse + pulse, 1.2);
+      abyssAudio.pulseScroll(pulse);
 
       if (abyssStore.getState().cameraLocked) {
         wheelAccum = 0;

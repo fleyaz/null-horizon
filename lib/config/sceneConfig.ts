@@ -70,6 +70,19 @@ export interface SceneConfig {
     spiralTwist: number;
     filamentCount: number;
   };
+  audio: {
+    masterVolume: number;
+    subGain: number;
+    windGain: number;
+    carrierGain: number;
+    shimmerGain: number;
+    radiationRate: number;
+    radiationGain: number;
+    radiationMicroGain: number;
+    radiationBurstiness: number;
+    reverbMix: number;
+    scrollSensitivity: number;
+  };
   cameras: Record<CameraPresetId, CameraPresetConfig>;
 }
 
@@ -129,6 +142,20 @@ export const defaultSceneConfig: SceneConfig = {
     periodScale: 16.0,
     spiralTwist: 0.45,
     filamentCount: 720,
+  },
+  // AB-hybrid space-electronic ambience: Deep Void sub bed + Ionized Field carrier/crackle.
+  audio: {
+    masterVolume: 0.6,
+    subGain: 1,
+    windGain: 1,
+    carrierGain: 1,
+    shimmerGain: 1,
+    radiationRate: 3.8,
+    radiationGain: 1,
+    radiationMicroGain: 1,
+    radiationBurstiness: 0.6,
+    reverbMix: 0.53,
+    scrollSensitivity: 1,
   },
   cameras: {
     VOID: {

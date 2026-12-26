@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { abyssAudio } from '@/lib/audio/abyssAudio';
 import { abyssStore, type NavSection } from '@/lib/state/abyssStore';
 import { scrambleText, useTextScramble } from '@/lib/fx/textScramble';
 import { useAbyssState } from './useAbyssState';
@@ -37,6 +39,11 @@ export default function TopNav() {
   const state = useAbyssState();
   const presetRef = useTextScramble<HTMLSpanElement>(state.cameraPreset);
 
+  useEffect(() => {
+    abyssAudio.init();
+    return () => abyssAudio.dispose();
+  }, []);
+
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start justify-between gap-4 px-4 py-4 sm:px-8 sm:py-6">
       <div className="flex min-w-0 flex-col gap-1.5">
@@ -68,6 +75,30 @@ export default function TopNav() {
         {NAV_ITEMS.map((item) => (
           <NavPill key={item} item={item} active={state.activeSection === item} />
         ))}
+        <span aria-hidden className="mx-0.5 h-3 w-px bg-ink/10" />
+        <button
+          type="button"
+          data-sound-toggle
+          aria-pressed={state.soundEnabled}
+          aria-label={state.soundEnabled ? 'Mute ambient sound' : 'Enable ambient sound'}
+          title={state.soundEnabled ? 'Ambient sound on — click to mute' : 'Ambient sound off — click to enable'}
+          onClick={() => abyssStore.setSoundEnabled(!state.soundEnabled)}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60 ${
+            state.soundEnabled
+              ? 'border-signal/35 bg-signal/10 text-signal'
+              : 'border-transparent text-ink/50 hover:text-ink/90'
+          }`}
+        >
+          <span
+            aria-hidden
+            className={`h-1 w-1 rounded-full transition-colors duration-200 ${
+              state.soundEnabled ? 'bg-signal' : 'bg-ink/25'
+            }`}
+          />
+          <span className="block font-mono text-[10px] leading-none tracking-[0.24em]">
+            SOUND
+          </span>
+        </button>
       </nav>
     </header>
   );

@@ -218,6 +218,19 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   addSlider(vertigoFolder, config.vertigo, 'periodScale', defaults.vertigo.periodScale, 4, 32, 0.5);
   addSlider(vertigoFolder, config.vertigo, 'spiralTwist', defaults.vertigo.spiralTwist, 0, 2, 0.01);
 
+  const audioFolder = gui.addFolder('Ambient Audio (AB Hybrid)');
+  addSlider(audioFolder, config.audio, 'masterVolume', defaults.audio.masterVolume, 0, 1, 0.01);
+  addSlider(audioFolder, config.audio, 'subGain', defaults.audio.subGain, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'windGain', defaults.audio.windGain, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'carrierGain', defaults.audio.carrierGain, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'shimmerGain', defaults.audio.shimmerGain, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'radiationRate', defaults.audio.radiationRate, 0, 12, 0.1);
+  addSlider(audioFolder, config.audio, 'radiationGain', defaults.audio.radiationGain, 0, 1.5, 0.01);
+  addSlider(audioFolder, config.audio, 'radiationMicroGain', defaults.audio.radiationMicroGain, 0, 2, 0.01);
+  addSlider(audioFolder, config.audio, 'radiationBurstiness', defaults.audio.radiationBurstiness, 0, 1, 0.01);
+  addSlider(audioFolder, config.audio, 'reverbMix', defaults.audio.reverbMix, 0, 1, 0.01);
+  addSlider(audioFolder, config.audio, 'scrollSensitivity', defaults.audio.scrollSensitivity, 0, 2, 0.01);
+
   actions.open();
   camerasFolder.open();
   shardFolder.open();

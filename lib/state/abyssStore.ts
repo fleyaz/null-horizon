@@ -18,6 +18,7 @@ export interface AbyssState {
   hoveredExhibitId: ExhibitId | null;
   cameraLocked: boolean;
   axiomOpen: boolean;
+  soundEnabled: boolean;
   isReady: boolean;
   loadProgress: number;
 }
@@ -33,6 +34,7 @@ const initialState: AbyssState = {
   hoveredExhibitId: null,
   cameraLocked: false,
   axiomOpen: true,
+  soundEnabled: true,
   isReady: false,
   loadProgress: 0,
 };
@@ -123,6 +125,11 @@ class AbyssStore {
 
   toggleCameraLock() {
     this.setState({ cameraLocked: !this.state.cameraLocked });
+  }
+
+  setSoundEnabled(enabled: boolean) {
+    if (this.state.soundEnabled === enabled) return;
+    this.setState({ soundEnabled: enabled });
   }
 
   setLoadProgress(progress: number) {
