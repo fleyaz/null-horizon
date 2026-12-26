@@ -7,6 +7,7 @@ import { abyssStore, ExhibitId } from '@/lib/state/abyssStore';
 import { createAbyssWell } from '@/lib/three/abyssWell';
 import { createFractalBackdrop } from '@/lib/three/fractalBackdrop';
 import { createDistantCosmos } from '@/lib/three/distantCosmos';
+import { createNavierStokesBlowup } from '@/lib/three/navierStokesBlowup';
 import { createMorphManifold } from '@/lib/three/morphManifold';
 import { createKnowledgeShards } from '@/lib/three/knowledgeShards';
 import { createAtmosphere } from '@/lib/three/atmosphere';
@@ -94,9 +95,10 @@ export default function AbyssCanvas() {
     const shards = createKnowledgeShards(config, isLowPower);
     const atmosphere = createAtmosphere(config, isLowPower);
     const cosmos = createDistantCosmos(config, isLowPower);
+    const blowup = createNavierStokesBlowup(config, isLowPower);
 
     subjectGroup.add(well.group, morph.group, shards.group);
-    scene.add(backdrop.group, atmosphere.group, cosmos.group);
+    scene.add(backdrop.group, atmosphere.group, cosmos.group, blowup.group);
 
     abyssStore.setLoadProgress(80);
 
@@ -310,6 +312,7 @@ export default function AbyssCanvas() {
       );
       atmosphere.update(elapsed, dt, config, reducedMotion);
       cosmos.update(elapsed, dt, reducedMotion);
+      blowup.update(elapsed, dt, reducedMotion);
       post.updateConfig(config, reducedMotion);
 
       post.render(dt);
@@ -338,6 +341,7 @@ export default function AbyssCanvas() {
       shards.dispose();
       atmosphere.dispose();
       cosmos.dispose();
+      blowup.dispose();
       post.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

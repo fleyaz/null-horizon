@@ -85,6 +85,19 @@ export interface SceneConfig {
     viewFxMix: number;
     transitionGain: number;
   };
+  skyBlowup: {
+    positionX: number;
+    positionY: number;
+    positionZ: number;
+    scale: number;
+    intensity: number;
+    turbulence: number;
+    rotationSpeed: number;
+    coreGlow: number;
+    beamIntensity: number;
+    beamAngle: number;
+    beamWidth: number;
+  };
   cameras: Record<CameraPresetId, CameraPresetConfig>;
 }
 
@@ -160,6 +173,20 @@ export const defaultSceneConfig: SceneConfig = {
     scrollSensitivity: 1,
     viewFxMix: 1,
     transitionGain: 1,
+  },
+  // Colossal Navier-Stokes blow-up vortex in the distant starry sky.
+  skyBlowup: {
+    positionX: -4,
+    positionY: -3,
+    positionZ: -250,
+    scale: 0.85,
+    intensity: 1,
+    turbulence: 1,
+    rotationSpeed: 1,
+    coreGlow: 1,
+    beamIntensity: 1,
+    beamAngle: -38,
+    beamWidth: 1,
   },
   cameras: {
     VOID: {
