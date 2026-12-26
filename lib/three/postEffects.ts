@@ -69,7 +69,7 @@ export function createPostEffects(
 
   const composer = new EffectComposer(renderer, {
     frameBufferType: THREE.HalfFloatType,
-    multisampling: 4,
+    multisampling: 2,
   });
 
   const renderPass = new RenderPass(scene, camera);
@@ -80,7 +80,7 @@ export function createPostEffects(
     luminanceThreshold: 0.48,
     luminanceSmoothing: 0.35,
     mipmapBlur: true,
-    levels: 6,
+    levels: 4,
   });
 
   const chromatic = new ChromaticAberrationEffect({

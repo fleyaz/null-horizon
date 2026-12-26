@@ -524,8 +524,8 @@ export function createKnowledgeShards(
   const idleHeight = isLowPower ? 168 : 288;
   const activeWidth = isLowPower ? 168 : 512;
   const activeHeight = isLowPower ? 252 : 768;
-  const idleInterval = isLowPower ? 1 / 4 : 1 / 10;
-  const activeInterval = isLowPower ? 1 / 3 : 1 / 8;
+  const idleInterval = isLowPower ? 1 / 4 : 1 / 6;
+  const activeInterval = isLowPower ? 1 / 3 : 1 / 6;
 
   const makeTier = (exhibit: Exhibit, width: number, height: number): EngravingTier => {
     const staticCanvas = document.createElement('canvas');

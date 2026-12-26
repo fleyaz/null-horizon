@@ -36,9 +36,18 @@ export default function AbyssCanvas() {
     abyssStore.setLoadProgress(15);
 
     const MOTION_SCALE = 0.8;
-    const dprCaps = (isLowPower ? [1.25, 1.0] : [2, 1.5, 1.25, 1.0])
-      .map((cap) => Math.min(window.devicePixelRatio || 1, cap))
-      .filter((cap, index, arr) => index === 0 || cap < arr[index - 1] - 0.001);
+    const deviceDpr = window.devicePixelRatio || 1;
+    // Desktop uses 1.25x supersampling (capped at 2x) so the fractal backdrop and
+    // additive particle points render sharply even on DPR=1 displays.
+    const baseCap = isLowPower
+      ? Math.min(deviceDpr, 1.25)
+      : Math.min(deviceDpr * 1.25, 2);
+    const rawCaps = isLowPower
+      ? [baseCap, Math.min(baseCap, 1.0)]
+      : [baseCap];
+    const dprCaps = rawCaps.filter(
+      (cap, index, arr) => index === 0 || cap < arr[index - 1] - 0.001
+    );
     let dprTier = 0;
     let motionActive = false;
     const computeDpr = (inMotion: boolean) => {
@@ -257,11 +266,11 @@ export default function AbyssCanvas() {
       if (!reducedMotion) {
         const sample = Math.min(dt, 0.2);
         frameEma = frameEma === 0 ? sample : frameEma * 0.92 + sample * 0.08;
-        if (!motionActive && elapsed > 2) {
-          if (frameEma > 0.024) {
+        if (!motionActive && elapsed > 5) {
+          if (frameEma > 0.02) {
             slowTime += clampedDt;
             healthyTime = 0;
-          } else if (frameEma < 0.014) {
+          } else if (frameEma < 0.0185) {
             healthyTime += clampedDt;
             slowTime = 0;
           } else {
@@ -274,11 +283,7 @@ export default function AbyssCanvas() {
             slowTime = 0;
             healthyTime = 0;
             syncRenderDpr();
-          } else if (
-            healthyTime > 6 &&
-            dprTier > 0 &&
-            elapsed - lastTierChangeAt > 12
-          ) {
+          } else if (healthyTime > 5 && dprTier > 0 && elapsed - lastTierChangeAt > 10) {
             dprTier -= 1;
             lastTierChangeAt = elapsed;
             healthyTime = 0;
