@@ -192,10 +192,8 @@ export const defaultSceneConfig: SceneConfig = {
   },
   cameras: {
     VOID: {
-      // Slightly raised target and gentler negative roll lower the upper-right
-      // stele/horizon so it no longer crowds the top edge and nav.
       position: [-4.6, 4.8, 11.6],
-      target: [-3.2, -4.1, -0.6],
+      target: [-3.2, -2.4, -0.6],
       fov: 54,
       roll: -2.0,
       morph: 0.35,
