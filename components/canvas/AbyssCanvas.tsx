@@ -13,7 +13,7 @@ import { createKnowledgeShards } from '@/lib/three/knowledgeShards';
 import { createAtmosphere } from '@/lib/three/atmosphere';
 import { createCameraDirector } from '@/lib/three/cameraDirector';
 import { createPostEffects } from '@/lib/three/postEffects';
-import { loadSavedDebugConfig } from '@/lib/three/debugPersistence';
+import { loadAppliedConfig } from '@/lib/three/debugPersistence';
 import { abyssAudio } from '@/lib/audio/abyssAudio';
 
 export default function AbyssCanvas() {
@@ -27,9 +27,9 @@ export default function AbyssCanvas() {
     const debugEnabled =
       params.has('debug') && process.env.NODE_ENV !== 'production';
     const config: SceneConfig = structuredClone(defaultSceneConfig);
-    if (debugEnabled) {
-      loadSavedDebugConfig(config);
-    }
+    // Normal and debug pages both start from the last explicitly applied config;
+    // unsaved debug previews are intentionally not persisted.
+    loadAppliedConfig(config);
     abyssAudio.attachConfig(config);
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     const isNarrow = window.innerWidth <= 820;
@@ -38,7 +38,6 @@ export default function AbyssCanvas() {
 
     abyssStore.setLoadProgress(15);
 
-    const MOTION_SCALE = 0.8;
     const deviceDpr = window.devicePixelRatio || 1;
     // Desktop uses 1.25x supersampling (capped at 2x) so the fractal backdrop and
     // additive particle points render sharply even on DPR=1 displays.
@@ -53,11 +52,10 @@ export default function AbyssCanvas() {
     );
     let dprTier = 0;
     let motionActive = false;
-    const computeDpr = (inMotion: boolean) => {
-      const base = dprCaps[dprTier];
-      return base * (inMotion ? MOTION_SCALE : 1);
-    };
-    let currentDpr = computeDpr(false);
+    // Resolution depends only on viewport capability / sustained-load tier, never
+    // on camera motion, so switching presets cannot pop the drawing-buffer size.
+    const computeDpr = () => dprCaps[dprTier];
+    let currentDpr = computeDpr();
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -108,7 +106,7 @@ export default function AbyssCanvas() {
     const applyRenderSizing = () => {
       const w = container.clientWidth;
       const h = Math.max(1, container.clientHeight);
-      const dpr = computeDpr(motionActive);
+      const dpr = computeDpr();
       currentDpr = dpr;
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
@@ -116,7 +114,7 @@ export default function AbyssCanvas() {
     };
 
     const syncRenderDpr = () => {
-      const dpr = computeDpr(motionActive);
+      const dpr = computeDpr();
       if (Math.abs(dpr - currentDpr) < 0.005) return;
       applyRenderSizing();
     };
@@ -181,6 +179,16 @@ export default function AbyssCanvas() {
     };
 
     // Scroll steps through camera presets while always feeding the same monotonic inward zoom pulse
+    // Same megastructure parameters everywhere; BIFURCATION is attenuated only
+    // because its camera sits inside the huge ring's near-field glow.
+    const SKY_PRESENCE: Record<CameraPresetId, number> = {
+      VOID: 0.85,
+      MANDELBROT: 0.6,
+      BIFURCATION: 0.2,
+      ARCHIVE: 0.6,
+      SINGULARITY: 0.6,
+      ZENITH: 1,
+    };
     const CAMERA_SEQUENCE: CameraPresetId[] = [
       'VOID',
       'MANDELBROT',
@@ -268,11 +276,8 @@ export default function AbyssCanvas() {
       // Motion-time resolution scaling with a short settle debounce
       const cameraMoving = director.isTransitioning();
       if (cameraMoving) motionClearAt = elapsed + 0.16;
-      const nextMotionActive = cameraMoving || elapsed < motionClearAt;
-      if (nextMotionActive !== motionActive) {
-        motionActive = nextMotionActive;
-        syncRenderDpr();
-      }
+      // Motion flag only defers engraving texture refreshes; render DPR stays constant.
+      motionActive = cameraMoving || elapsed < motionClearAt;
 
       // Sustained-load governor (only while camera is at rest)
       if (!reducedMotion) {
@@ -323,7 +328,9 @@ export default function AbyssCanvas() {
       atmosphere.group.visible = !isZenith;
       cosmos.setBodiesVisible(!isZenith);
       cosmos.update(elapsed, dt, reducedMotion);
-      blowup.update(elapsed, dt, reducedMotion, isZenith);
+      // The sky megastructure persists in every camera, with per-preset presence
+      // so ZENITH gets the hero intensity while other views keep it in the sky.
+      blowup.update(elapsed, dt, reducedMotion, SKY_PRESENCE[state.cameraPreset]);
       post.updateConfig(config, reducedMotion);
 
       post.render(dt);

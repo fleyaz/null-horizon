@@ -208,9 +208,12 @@ export const defaultSceneConfig: SceneConfig = {
       morph: 0.0,
     },
     BIFURCATION: {
-      position: [-1.6, 1.8, 12.0],
-      target: [-1.2, 1.7, -1.0],
-      fov: 30,
+      // Viewed across from the opposite side, looking rightward so the sky
+      // megastructure sits on the left while the bifurcation tree/steles hold
+      // the centre-right of the frame.
+      position: [-8.5, 1.8, 11.5],
+      target: [-1.95, 1.7, 0.16],
+      fov: 32,
       roll: 4,
       morph: 1.0,
     },

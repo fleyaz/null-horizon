@@ -61,25 +61,6 @@ The `/?debug` panel SHALL include an `NS Sky Blow-up` folder exposing live slide
 - **WHEN** the user resets one sky slider or reloads after editing sky values
 - **THEN** the single control restores its default without touching other controls, and persisted edits are applied on the next load before the scene initializes
 
-### Requirement: ZENITH Hero Sky Reveal and Isolation
-The first-version sky phenomenon (annular vortex tunnel with diagonal beam) SHALL appear only in `ZENITH` (`CAM_06`); other presets SHALL hide it. In ZENITH the abyss well, manifold, shards, atmosphere filaments and distant ringed bodies SHALL be hidden while the fractal planet backdrop SHALL remain visible as our own planet's foreground terrain and horizon; leaving restores everything, and hidden shards SHALL NOT be pickable in ZENITH.
-
-#### Scenario: ZENITH shows the restored ring phenomenon alone
-- **WHEN** the user selects `CAM_06 ZENITH`
-- **THEN** a colossal cropped portion of the annular vortex tunnel and its diagonal beam looms over the local planet's terrain/horizon, without well rings, manifold particles, steles, or distant ringed planets
-
-#### Scenario: BIFURCATION and VOID stay clean
-- **WHEN** the camera settles on `CAM_03 BIFURCATION` or `CAM_01 VOID`
-- **THEN** the sky ring phenomenon is hidden and each view shows only its original scene elements (BIFURCATION: bifurcation manifold, steles, distant ringed planet left and satellite right)
-
-#### Scenario: Leaving ZENITH restores the abyss
-- **WHEN** the user leaves ZENITH for another preset
-- **THEN** the well, manifold, shards, atmosphere, and distant bodies become visible again and the sky phenomenon fades out
-
-#### Scenario: ZENITH is reachable from all camera controls
-- **WHEN** the user uses the camera bar, the scroll sequence, or `/?debug` Cameras
-- **THEN** `CAM_06 · ZENITH` is selectable after `SINGULARITY`, with the matching audio profile and transition sweep direction
-
 ### Requirement: ZENITH Ring Placement and Debug Compatibility
 In ZENITH the ring SHALL be enlarged and offset so only part fits in frame, cropped beyond the top/right edges, its rim/bands descending toward the local horizon while the beam crosses the upper-right golden region. The local planet horizon SHALL sit near the lower golden third with terrain visible below. The debug folder SHALL expose the first-version eleven sliders with reset, defaults, persistence, live updates, and ZENITH-covering ranges.
 
@@ -94,3 +75,22 @@ In ZENITH the ring SHALL be enlarged and offset so only part fits in frame, crop
 #### Scenario: Reduced motion and low-power
 - **WHEN** `prefers-reduced-motion` is active or the viewport is low-power (`<= 820px` / coarse pointer)
 - **THEN** ring/beam animation freezes under reduced motion and the low-power renderer keeps the ring and beam without postprocessing shaders
+
+### Requirement: Sky Megastructure Persistence Across Cameras
+The first-version annular vortex + beam megastructure SHALL remain rendered in every camera preset, with full strength in ZENITH and reduced strength elsewhere, smoothly blended across preset changes so it never pops or disappears. ZENITH SHALL still hide well, manifold, shards, atmosphere filaments, and distant ringed bodies while keeping the local planet foreground, restoring them on exit.
+
+#### Scenario: Megastructure exists in every view
+- **WHEN** the user visits CAM_01 through CAM_06
+- **THEN** the sky ring + beam remains rendered in every preset, at full strength in ZENITH and as a reduced-strength sky backdrop in the other presets
+
+#### Scenario: No sky-object pop during camera switches
+- **WHEN** the user switches between any two preset positions
+- **THEN** the ring/beam presence eases smoothly between preset weights rather than toggling visibility at transition start
+
+#### Scenario: ZENITH isolation retained
+- **WHEN** the camera is in ZENITH
+- **THEN** the well, manifold, shards, atmosphere filaments, and distant ringed bodies are hidden while the fractal planet foreground and full-strength megastructure remain visible
+
+#### Scenario: Leaving ZENITH restores foreground
+- **WHEN** the user leaves ZENITH
+- **THEN** the hidden foreground layers reappear and hidden shard picking becomes active again

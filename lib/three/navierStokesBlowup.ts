@@ -3,7 +3,7 @@ import { SceneConfig } from '@/lib/config/sceneConfig';
 
 export interface NavierStokesBlowupHandle {
   group: THREE.Group;
-  update: (time: number, dt: number, reducedMotion: boolean, visible?: boolean) => void;
+  update: (time: number, dt: number, reducedMotion: boolean, presence?: number) => void;
   dispose: () => void;
 }
 
@@ -272,10 +272,11 @@ export function createNavierStokesBlowup(
 
   return {
     group,
-    update: (time: number, dt: number, reducedMotion: boolean, visible = true) => {
+    update: (time: number, dt: number, reducedMotion: boolean, presence = 1) => {
       const safeDt = Math.min(Math.max(dt, 0), 0.05);
       if (!reducedMotion) animTime += safeDt;
-      const targetVisibility = visible ? 1 : 0;
+      // Presence lets every camera keep the sky megastructure alive, with ZENITH at full strength.
+      const targetVisibility = Math.min(Math.max(presence, 0), 1);
       visibleBlend += (targetVisibility - visibleBlend) * (reducedMotion ? 1 : 1 - Math.exp(-safeDt * 4.5));
       group.visible = visibleBlend > 0.004;
       const cfg = config.skyBlowup;

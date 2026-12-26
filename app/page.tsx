@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import TopNav from '@/components/hud/TopNav';
-import CameraBar from '@/components/hud/CameraBar';
+import ControlDock from '@/components/hud/ControlDock';
 import ExhibitDrawer from '@/components/hud/ExhibitDrawer';
 import AxiomModal from '@/components/hud/AxiomModal';
 import LoadingVeil from '@/components/hud/LoadingVeil';
@@ -16,7 +16,7 @@ export default function Home() {
     <main className="relative h-dvh w-screen overflow-hidden bg-[#030508] text-ink">
       <AbyssCanvas />
       <TopNav />
-      <CameraBar />
+      <ControlDock />
       <ExhibitDrawer />
       <AxiomModal />
       <LoadingVeil />

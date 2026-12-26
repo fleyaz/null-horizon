@@ -26,11 +26,13 @@ const REFERENCE_ASPECT = 16 / 9;
 const SMOOTH_TIME = 0.5;
 // ARCHIVE anchor in the stele's local frame (local +Z = engraved face normal,
 // local +X = tangent for the right-third composition, local +Y = up).
-const ARCHIVE_TANGENT_OFFSET = 0.4;
+// Negative offset puts the camera to the right of the stele axis, so the focused
+// stele sits on the left third while the exhibit text panel occupies the right.
+const ARCHIVE_TANGENT_OFFSET = -0.8;
 const ARCHIVE_LOCKED_CAMERA_LOCAL = new THREE.Vector3(
   -ARCHIVE_TANGENT_OFFSET,
   0.35,
-  2.45
+  3.05
 );
 const ARCHIVE_LOCKED_LOOK_LOCAL = new THREE.Vector3(-ARCHIVE_TANGENT_OFFSET, 0, 0);
 
@@ -66,6 +68,12 @@ function shortestAngleDelta(from: number, to: number): number {
   return diff;
 }
 
+function dirFromYawPitch(yaw: number, pitch: number, out: THREE.Vector3): THREE.Vector3 {
+  const cosPitch = Math.cos(pitch);
+  out.set(Math.sin(yaw) * cosPitch, Math.sin(pitch), -Math.cos(yaw) * cosPitch);
+  return out;
+}
+
 function effectiveFov(baseFov: number, aspect: number): number {
   const safeAspect = Math.max(aspect, 0.1);
   if (safeAspect >= REFERENCE_ASPECT) return baseFov;
@@ -82,6 +90,8 @@ export function createCameraDirector(
   const initialCfg = initialConfig.cameras.VOID;
 
   const initialPos = new THREE.Vector3(...initialCfg.position);
+  const initialTarget = new THREE.Vector3(...initialCfg.target);
+  const initialDir = initialTarget.clone().sub(initialPos).normalize();
   const initialRelX = initialPos.x - PIVOT.x;
   const initialRelY = initialPos.y - PIVOT.y;
   const initialRelZ = initialPos.z - PIVOT.z;
@@ -93,19 +103,23 @@ export function createCameraDirector(
     polar: new DampedChannel(
       Math.acos(THREE.MathUtils.clamp(initialRelY / initialRadius, -1, 1))
     ),
-    targetX: new DampedChannel(initialCfg.target[0]),
-    targetY: new DampedChannel(initialCfg.target[1]),
-    targetZ: new DampedChannel(initialCfg.target[2]),
+    lookYaw: new DampedChannel(Math.atan2(initialDir.x, -initialDir.z)),
+    lookPitch: new DampedChannel(
+      Math.asin(THREE.MathUtils.clamp(initialDir.y, -1, 1))
+    ),
+    lookDist: new DampedChannel(Math.max(initialPos.distanceTo(initialTarget), 2)),
     fov: new DampedChannel(initialCfg.fov),
     roll: new DampedChannel(initialCfg.roll ?? 0),
   };
 
   const currentPos = new THREE.Vector3().copy(initialPos);
-  const currentTarget = new THREE.Vector3(...initialCfg.target);
+  const currentDir = new THREE.Vector3().copy(initialDir);
+  const currentTarget = new THREE.Vector3().copy(initialTarget);
   let currentMorph = initialCfg.morph;
 
   const targetPos = new THREE.Vector3();
   const targetLook = new THREE.Vector3();
+  const desiredDir = new THREE.Vector3();
   const shardWorldPos = new THREE.Vector3();
   const shardWorldQuat = new THREE.Quaternion();
   const finalPos = new THREE.Vector3().copy(initialPos);
@@ -126,12 +140,16 @@ export function createCameraDirector(
     channels.yaw.velocity = 0;
     channels.polar.value = Math.acos(THREE.MathUtils.clamp(ry / radius, -1, 1));
     channels.polar.velocity = 0;
-    channels.targetX.value = look.x;
-    channels.targetX.velocity = 0;
-    channels.targetY.value = look.y;
-    channels.targetY.velocity = 0;
-    channels.targetZ.value = look.z;
-    channels.targetZ.velocity = 0;
+    const dx = look.x - pos.x;
+    const dy = look.y - pos.y;
+    const dz = look.z - pos.z;
+    const dist = Math.max(Math.hypot(dx, dy, dz), 0.001);
+    channels.lookYaw.value = Math.atan2(dx, -dz);
+    channels.lookYaw.velocity = 0;
+    channels.lookPitch.value = Math.asin(THREE.MathUtils.clamp(dy / dist, -1, 1));
+    channels.lookPitch.velocity = 0;
+    channels.lookDist.value = Math.max(dist, 2);
+    channels.lookDist.velocity = 0;
   };
 
   // Pointer parallax state
@@ -212,9 +230,25 @@ export function createCameraDirector(
         : channels.yaw.value + shortestAngleDelta(channels.yaw.value, rawYaw);
       channels.yaw.step(targetYaw, clampedDt, immediate);
       channels.polar.step(desiredPolar, clampedDt, immediate);
-      channels.targetX.step(targetLook.x, clampedDt, immediate);
-      channels.targetY.step(targetLook.y, clampedDt, immediate);
-      channels.targetZ.step(targetLook.z, clampedDt, immediate);
+
+      // Damp the view direction as angles (yaw/pitch), not raw Cartesian target
+      // coordinates: target distances vary from ~5 to ~100 units between presets,
+      // and Cartesian damping would produce a large angular whip at transition start.
+      desiredDir.copy(targetLook).sub(targetPos);
+      const desiredDist = Math.max(desiredDir.length(), 0.001);
+      desiredDir.multiplyScalar(1 / desiredDist);
+      const desiredLookYaw = Math.atan2(desiredDir.x, -desiredDir.z);
+      const desiredLookPitch = Math.asin(
+        THREE.MathUtils.clamp(desiredDir.y, -1, 1)
+      );
+      const targetLookYaw = immediate
+        ? desiredLookYaw
+        : channels.lookYaw.value +
+          shortestAngleDelta(channels.lookYaw.value, desiredLookYaw);
+      channels.lookYaw.step(targetLookYaw, clampedDt, immediate);
+      channels.lookPitch.step(desiredLookPitch, clampedDt, immediate);
+      channels.lookDist.step(desiredDist, clampedDt, immediate);
+
       const desiredFov = effectiveFov(presetCfg.fov, camera.aspect);
       const desiredRoll = presetCfg.roll ?? 0;
       channels.fov.step(desiredFov, clampedDt, immediate);
@@ -226,14 +260,13 @@ export function createCameraDirector(
         PIVOT.y + channels.radius.value * Math.cos(channels.polar.value),
         PIVOT.z + channels.radius.value * sinPolar * Math.cos(channels.yaw.value)
       );
-      currentTarget.set(
-        channels.targetX.value,
-        channels.targetY.value,
-        channels.targetZ.value
-      );
+      dirFromYawPitch(channels.lookYaw.value, channels.lookPitch.value, currentDir);
+      currentTarget
+        .copy(currentPos)
+        .addScaledVector(currentDir, Math.max(channels.lookDist.value, 2));
 
       const posError = currentPos.distanceTo(targetPos);
-      const lookError = currentTarget.distanceTo(targetLook);
+      const lookAngleError = currentDir.angleTo(desiredDir);
 
       // Stele-relative rigid lock: once the damped transition is close to the
       // orbiting stele anchor, blend to the exact local-frame pose so the stele
@@ -242,7 +275,7 @@ export function createCameraDirector(
         if (lockBlend < 0.999) {
           if (immediate) {
             lockBlend = 1;
-          } else if (posError < 0.5 && lookError < 0.2) {
+          } else if (posError < 1.0 && lookAngleError < 0.22) {
             lockBlend = Math.min(1, lockBlend + clampedDt * 3);
           } else {
             lockBlend = Math.max(0, lockBlend - clampedDt * 3);
@@ -263,7 +296,7 @@ export function createCameraDirector(
         !immediate &&
         lockBlend < 0.99 &&
         (posError > 0.45 ||
-          lookError > 0.25 ||
+          lookAngleError > 0.012 ||
           Math.abs(channels.fov.value - desiredFov) > 0.6 ||
           Math.abs(channels.roll.value - desiredRoll) > 0.6);
 

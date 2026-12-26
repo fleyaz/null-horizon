@@ -41,9 +41,13 @@ body {
   text-shadow: 0 0 22px rgba(3, 5, 8, 0.85);
 }
 
-.abyss-debug-reset {
-  flex: 0 0 auto;
+/* Higher specificity than lil-gui's ".lil-gui .lil-controller button { width: 100% }"
+   so the reset button stays compact and the slider fill keeps usable width. */
+.lil-gui .lil-controller .abyss-debug-reset {
+  flex: 0 0 18px;
   width: 18px;
+  min-width: 18px;
+  max-width: 18px;
   height: var(--widget-height, 20px);
   margin-left: 3px;
   padding: 0;
@@ -57,12 +61,12 @@ body {
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.abyss-debug-reset:hover {
+.lil-gui .lil-controller .abyss-debug-reset:hover {
   color: #7dd3fc;
   background: rgba(125, 211, 252, 0.08);
 }
 
-.abyss-debug-reset:focus-visible {
+.lil-gui .lil-controller .abyss-debug-reset:focus-visible {
   outline: 1px solid rgba(125, 211, 252, 0.6);
   outline-offset: 1px;
 }

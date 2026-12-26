@@ -7,8 +7,8 @@ import {
 import { abyssStore } from '@/lib/state/abyssStore';
 import {
   applyConfigOverrides,
-  clearSavedDebugConfig,
-  saveDebugConfig,
+  clearAppliedConfig,
+  saveAppliedConfig,
 } from './debugPersistence';
 
 export interface DebugPanelHandle {
@@ -40,7 +40,6 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   const gui = new GUI({ title: 'ABYSS // ART DIRECTOR', width: 320 });
   const defaults = structuredClone(defaultSceneConfig);
   const cameraProxies = {} as Record<CameraPresetId, CameraProxy>;
-  const save = () => saveDebugConfig(config);
 
   const attachResetButton = (ctrl: Controller, label: string, onReset: () => void) => {
     const widget = ctrl.domElement.querySelector('.lil-widget');
@@ -75,13 +74,11 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
     if (label) ctrl.name(label);
     ctrl.onChange((value: number) => {
       apply?.(value);
-      save();
     });
     attachResetButton(ctrl, name, () => {
       (target as Record<string, number>)[key] = defaultValue;
       apply?.(defaultValue);
       ctrl.updateDisplay();
-      save();
     });
     return ctrl;
   };
@@ -103,7 +100,19 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
 
   const morphProxy = { morphOverride: -1 };
 
+  let applyCtrl: Controller | null = null;
+  let applyFeedbackTimer: number | null = null;
+
   const stateProxy = {
+    applyConfig: () => {
+      saveAppliedConfig(config);
+      if (applyFeedbackTimer !== null) window.clearTimeout(applyFeedbackTimer);
+      applyCtrl?.name('APPLIED ✓');
+      applyFeedbackTimer = window.setTimeout(() => {
+        applyCtrl?.name('Apply Config');
+        applyFeedbackTimer = null;
+      }, 1400);
+    },
     copyConfigJson: () => {
       const json = JSON.stringify(config, null, 2);
       navigator.clipboard?.writeText(json).catch(() => {});
@@ -111,7 +120,7 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
     },
     resetDefaults: () => {
       applyConfigOverrides(config, structuredClone(defaultSceneConfig));
-      clearSavedDebugConfig();
+      clearAppliedConfig();
       for (const id of CAMERA_PRESETS) syncCameraProxy(id);
       morphProxy.morphOverride = -1;
       abyssStore.setMorphOverride(null);
@@ -120,6 +129,7 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
   };
 
   const actions = gui.addFolder('Director Actions');
+  applyCtrl = actions.add(stateProxy, 'applyConfig').name('Apply Config');
   const morphCtrl = actions.add(morphProxy, 'morphOverride', -1, 1, 0.01).name('uMorph (-1=auto)');
   morphCtrl.onChange((v: number) => {
     abyssStore.setMorphOverride(v < 0 ? null : v);
@@ -159,13 +169,22 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
     addSlider(folder, proxy, 'posZ', camDefaults.position[2], -25, 25, 0.05, 'pos.z', (v) => {
       cam.position[2] = v;
     });
-    addSlider(folder, proxy, 'tgtX', camDefaults.target[0], -15, 15, 0.05, 'target.x', (v) => {
+    // Pad each target range around its default so far-away look targets
+    // (e.g. ZENITH's z = -88.8) stay inside the slider range and match reality.
+    const tgtRange = (value: number): [number, number] => [
+      Math.min(-15, value - 20),
+      Math.max(15, value + 20),
+    ];
+    const [tgtXMin, tgtXMax] = tgtRange(camDefaults.target[0]);
+    const [tgtYMin, tgtYMax] = tgtRange(camDefaults.target[1]);
+    const [tgtZMin, tgtZMax] = tgtRange(camDefaults.target[2]);
+    addSlider(folder, proxy, 'tgtX', camDefaults.target[0], tgtXMin, tgtXMax, 0.05, 'target.x', (v) => {
       cam.target[0] = v;
     });
-    addSlider(folder, proxy, 'tgtY', camDefaults.target[1], -15, 15, 0.05, 'target.y', (v) => {
+    addSlider(folder, proxy, 'tgtY', camDefaults.target[1], tgtYMin, tgtYMax, 0.05, 'target.y', (v) => {
       cam.target[1] = v;
     });
-    addSlider(folder, proxy, 'tgtZ', camDefaults.target[2], -15, 15, 0.05, 'target.z', (v) => {
+    addSlider(folder, proxy, 'tgtZ', camDefaults.target[2], tgtZMin, tgtZMax, 0.05, 'target.z', (v) => {
       cam.target[2] = v;
     });
     addSlider(folder, proxy, 'fov', camDefaults.fov, 15, 110, 0.5, 'fov', (v) => {
@@ -253,6 +272,7 @@ export function attachDebugPanel(config: SceneConfig): DebugPanelHandle {
 
   return {
     dispose: () => {
+      if (applyFeedbackTimer !== null) window.clearTimeout(applyFeedbackTimer);
       gui.destroy();
     },
   };

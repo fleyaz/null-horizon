@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CameraPresetId } from '@/lib/config/sceneConfig';
 import { abyssStore } from '@/lib/state/abyssStore';
 import { scrambleText, useTextScramble } from '@/lib/fx/textScramble';
@@ -20,6 +20,41 @@ const CAMERAS: CameraMeta[] = [
   { id: 'SINGULARITY', code: 'CAM_05', label: 'SINGULARITY' },
   { id: 'ZENITH', code: 'CAM_06', label: 'ZENITH' },
 ];
+
+
+function SoundButton({ enabled, compact = false }: { enabled: boolean; compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-sound-toggle
+      aria-pressed={enabled}
+      aria-label={enabled ? 'Mute ambient sound' : 'Enable ambient sound'}
+      title={enabled ? 'Ambient sound on — click to mute' : 'Ambient sound off — click to enable'}
+      onClick={() => abyssStore.setSoundEnabled(!enabled)}
+      className={`flex items-center gap-1.5 rounded-full border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60 ${
+        compact ? 'px-2 py-1.5' : 'px-2 py-1'
+      } ${
+        enabled
+          ? 'border-signal/35 bg-signal/10 text-signal'
+          : 'border-transparent text-ink/50 hover:text-ink/90'
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`h-1 w-1 rounded-full transition-colors duration-200 ${
+          enabled ? 'bg-signal' : 'bg-ink/25'
+        }`}
+      />
+      <span
+        className={`block font-mono leading-none tracking-[0.18em] ${
+          compact ? 'text-[9px]' : 'text-[9px]'
+        }`}
+      >
+        SOUND
+      </span>
+    </button>
+  );
+}
 
 function CameraButton({ camera, active }: { camera: CameraMeta; active: boolean }) {
   const labelRef = useTextScramble<HTMLSpanElement>(camera.label);
@@ -60,9 +95,14 @@ function CameraButton({ camera, active }: { camera: CameraMeta; active: boolean 
   );
 }
 
-export default function CameraBar() {
+export default function ControlDock() {
   const state = useAbyssState();
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (window.innerWidth < 760) setCollapsed(true);
+  }, []);
+
   const activeCamera =
     CAMERAS.find((camera) => camera.id === state.cameraPreset) ?? CAMERAS[0];
   const statusRef = useTextScramble<HTMLSpanElement>(
@@ -74,49 +114,48 @@ export default function CameraBar() {
   if (collapsed) {
     return (
       <section
-        aria-label="Camera controls hidden"
-        className="fixed bottom-4 left-4 z-30 sm:bottom-8 sm:left-8"
+        aria-label="Control deck collapsed"
+        className="pointer-events-auto fixed bottom-4 left-4 z-50 sm:bottom-8 sm:left-8"
       >
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          aria-expanded={false}
-          aria-label="Show camera controls"
-          className="flex items-center gap-2 rounded-md border border-ink/10 bg-[#070b12]/70 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.18em] text-ink/70 backdrop-blur-md transition-colors hover:border-signal/30 hover:text-signal focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60"
-        >
-          <span className="text-signal/80">
-            {activeCamera.code} · {activeCamera.label}
-          </span>
-          <span aria-hidden className="text-ink/40">
-            ▸
-          </span>
-        </button>
+        <div className="flex items-center gap-1 rounded-full border border-ink/10 bg-[#070b12]/75 p-1 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={() => setCollapsed(false)}
+            aria-expanded={false}
+            aria-label="Show control deck"
+            className="flex items-center gap-2 rounded-full px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink/70 transition-colors hover:border-signal/30 hover:text-signal focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60"
+          >
+            <span className="text-signal/80">{activeCamera.code}</span>
+            <span ref={statusRef} className="hidden max-w-[34vw] truncate sm:inline">
+              {activeCamera.label}
+            </span>
+            <span aria-hidden className="text-ink/40">
+              ▾
+            </span>
+          </button>
+          <SoundButton enabled={state.soundEnabled} compact />
+        </div>
       </section>
     );
   }
 
   return (
     <section
-      aria-label="Camera and dimension fold controls"
-      className="fixed bottom-4 left-4 z-30 w-[248px] max-w-[calc(100vw-2rem)] rounded-lg border border-ink/10 bg-[#070b12]/75 p-3 backdrop-blur-md sm:bottom-8 sm:left-8"
+      aria-label="Control deck"
+      className="pointer-events-auto fixed bottom-4 left-4 z-50 w-[292px] max-w-[calc(100vw-2rem)] rounded-lg border border-ink/10 bg-[#070b12]/80 p-3 backdrop-blur-md sm:bottom-8 sm:left-8"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[9px] uppercase tracking-[0.24em] text-ink/40">
-          CAMERA DIRECTOR
+          CONTROL DECK
         </span>
-        <div className="flex items-center gap-2">
-          <span
-            ref={statusRef}
-            className="font-mono text-[9px] tracking-[0.14em] tabular-nums text-signal/80"
-          >
-            {`${activeCamera.code} · ${activeCamera.label}`}
-          </span>
+        <div className="flex items-center gap-1.5">
+          <SoundButton enabled={state.soundEnabled} />
           <button
             type="button"
             onClick={() => setCollapsed(true)}
             aria-expanded={true}
-            aria-label="Hide camera controls"
-            title="Hide camera controls"
+            aria-label="Collapse control deck"
+            title="Collapse control deck"
             className="rounded-sm px-1 font-mono text-[10px] leading-none text-ink/40 transition-colors hover:text-signal focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-signal/60"
           >
             −
@@ -124,7 +163,7 @@ export default function CameraBar() {
         </div>
       </div>
 
-      <div className="mt-2.5 flex flex-col gap-1">
+      <div className="mt-2 flex flex-col gap-1">
         {CAMERAS.map((camera) => (
           <CameraButton
             key={camera.id}

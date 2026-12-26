@@ -31,15 +31,15 @@ The rendering pipeline SHALL bound adaptive device pixel ratio tiers derived fro
 - **THEN** sampled frame times remain smooth during motion and the console reports no rendering errors
 
 ### Requirement: Anti-Aliased Adaptive Rendering
-The desktop pipeline SHALL use 2× multisample anti-aliasing with 1.25× internal supersampling (capped at 2× device pixel ratio) at rest and SHALL keep that supersampled resolution while the camera is at rest without automatic downgrade. Camera motion SHALL use a 0.8× internal scale; low-power viewports SHALL use bounded caps with gradual down/up steps.
+The desktop pipeline SHALL use 2× multisample anti-aliasing with 1.25× internal supersampling (capped at 2× device pixel ratio) and SHALL keep that resolution constant during camera transitions as well as at rest, so switching presets never triggers a resolution/DPI pop. Low-power viewports SHALL use bounded caps with gradual sustained-load steps only (no motion-triggered DPR switch).
 
 #### Scenario: Smooth geometric edges
 - **WHEN** steles, abyss rings, wireframes, and the fractal planet limb are viewed at rest
 - **THEN** silhouettes and thin lines render without obvious stair-stepping jaggies
 
 #### Scenario: Adaptive quality balance
-- **WHEN** the desktop camera is at rest or a low-power viewport sustains slow frames
-- **THEN** desktop rest resolution stays at the supersampled base instead of silently downscaling, while low-power viewports step between their bounded caps gradually
+- **WHEN** the desktop camera is at rest or in motion, or a low-power viewport sustains slow frames
+- **THEN** desktop resolution stays at the supersampled base throughout transitions instead of dropping for motion, while low-power viewports step between their bounded caps gradually only under sustained load
 
 #### Scenario: Sharper fractal backdrop and particles
 - **WHEN** the scene is at rest on a DPR=1 desktop viewport
@@ -52,4 +52,3 @@ The desktop pipeline SHALL use 2× multisample anti-aliasing with 1.25× interna
 #### Scenario: Smooth background planet animation at rest
 - **WHEN** the camera is at rest and the background planet zoom animation runs continuously
 - **THEN** frame pacing stays smooth while desktop supersampling stays enabled, with off-focus engraving texture uploads throttled and bloom mip levels kept low
-
