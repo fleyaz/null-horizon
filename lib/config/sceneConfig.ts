@@ -201,10 +201,12 @@ export const defaultSceneConfig: SceneConfig = {
       morph: 0.35,
     },
     MANDELBROT: {
-      position: [1.8, 13.4, 1.4],
-      target: [-0.7, -2.8, 0.3],
+      // On the central vertical axis looking straight down the well: symmetric,
+      // unrolled top-down Mandelbrot view (tiny z offset keeps lookAt well-defined).
+      position: [0, 13.4, 0.02],
+      target: [0, -2.8, 0],
       fov: 62,
-      roll: 12,
+      roll: 0,
       morph: 0.0,
     },
     BIFURCATION: {

@@ -6,15 +6,15 @@ Give each of the five camera presets a distinct cinematic lens language — foca
 ## Requirements
 
 ### Requirement: Per-Preset Lens Language
-Each camera preset (`VOID`, `MANDELBROT`, `BIFURCATION`, `ARCHIVE`, `SINGULARITY`, `ZENITH`) SHALL use a distinct combination of position, look target, vertical FOV, and roll. BIFURCATION SHALL look across the abyss from the opposite side so the bifurcation manifold and steles hold the centre/right while the sky megastructure sits on the left as a reduced-strength backdrop; ZENITH gives it full presence.
+Each camera preset SHALL use a distinct position, look target, vertical FOV, and roll. MANDELBROT SHALL sit on the central vertical axis looking straight down with zero roll for a centered symmetric top-down view. BIFURCATION looks across the abyss with the manifold centre/right and sky megastructure on the left; ZENITH gives it full presence.
 
 #### Scenario: Distinct framing per preset
 - **WHEN** the user selects each camera preset in turn
-- **THEN** each settled view exhibits its configured focal length, subject placement, and horizon tilt rather than a centered symmetric composition
+- **THEN** each settled view exhibits its configured focal length, subject placement, and roll, with `MANDELBROT` intentionally centered and symmetric while the other presets keep asymmetric compositions
 
 #### Scenario: VOID and MANDELBROT framing
 - **WHEN** the camera settles on `VOID` or `MANDELBROT`
-- **THEN** `VOID` uses a wide-normal field of view, an off-axis position, and a negative roll tilting the planetary horizon, while `MANDELBROT` uses a wide field of view, an oblique overhead position, and a positive roll so the fractal spiral unfolds along the diagonal
+- **THEN** `VOID` uses a wide-normal field of view, an off-axis position, and a negative roll tilting the planetary horizon, while `MANDELBROT` uses a wide field of view on the central vertical axis looking straight down with zero roll, framing the Mandelbrot set symmetrically at the center
 
 #### Scenario: BIFURCATION framing
 - **WHEN** the camera settles on `BIFURCATION`
