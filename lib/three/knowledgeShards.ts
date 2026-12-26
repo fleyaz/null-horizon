@@ -492,7 +492,8 @@ interface ShardNode {
   exhibit: Exhibit;
   pivot: THREE.Group;
   tiltGroup: THREE.Group;
-  basePos: THREE.Vector3;
+  spiralAngle: number;
+  shardIndex: number;
   baseRotY: number;
   spinAngle: number;
   spinSpeed: number;
@@ -645,7 +646,8 @@ export function createKnowledgeShards(
       exhibit,
       pivot,
       tiltGroup,
-      basePos: pivot.position.clone(),
+      spiralAngle: angle,
+      shardIndex: i,
       baseRotY: rotY,
       spinAngle: 0,
       spinSpeed: 0.1 + ((i * 37) % 7) * 0.01,
@@ -741,7 +743,11 @@ export function createKnowledgeShards(
           node.spinAngle += clampedDt * node.spinSpeed;
         }
         const floatY = reducedMotion ? 0 : Math.sin(time * 0.65 + i * 1.3) * 0.06;
-        node.pivot.position.y = node.basePos.y + floatY + node.lift;
+        const liveRadius = cfg.shards.orbitRadius * (0.88 + node.shardIndex * 0.06);
+        node.pivot.position.x = Math.cos(node.spiralAngle) * liveRadius;
+        node.pivot.position.z = Math.sin(node.spiralAngle) * liveRadius;
+        node.pivot.position.y =
+          cfg.shards.baseHeight + node.shardIndex * cfg.shards.heightStep + floatY + node.lift;
         node.tiltGroup.rotation.x = node.tiltAngle;
         node.pivot.rotation.y = node.baseRotY + node.spinAngle;
 

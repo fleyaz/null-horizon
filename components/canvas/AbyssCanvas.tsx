@@ -12,6 +12,7 @@ import { createKnowledgeShards } from '@/lib/three/knowledgeShards';
 import { createAtmosphere } from '@/lib/three/atmosphere';
 import { createCameraDirector } from '@/lib/three/cameraDirector';
 import { createPostEffects } from '@/lib/three/postEffects';
+import { loadSavedDebugConfig } from '@/lib/three/debugPersistence';
 
 export default function AbyssCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -20,7 +21,13 @@ export default function AbyssCanvas() {
     const container = containerRef.current;
     if (!container) return;
 
+    const params = new URLSearchParams(window.location.search);
+    const debugEnabled =
+      params.has('debug') && process.env.NODE_ENV !== 'production';
     const config: SceneConfig = structuredClone(defaultSceneConfig);
+    if (debugEnabled) {
+      loadSavedDebugConfig(config);
+    }
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     const isNarrow = window.innerWidth <= 820;
     const isLowPower = isCoarse || isNarrow;
@@ -101,10 +108,11 @@ export default function AbyssCanvas() {
       applyRenderSizing();
     };
 
+    let disposed = false;
     let debugHandle: { dispose: () => void } | null = null;
-    const params = new URLSearchParams(window.location.search);
-    if (params.has('debug') && process.env.NODE_ENV !== 'production') {
+    if (debugEnabled) {
       import('@/lib/three/debugPanel').then(({ attachDebugPanel }) => {
+        if (disposed) return;
         debugHandle = attachDebugPanel(config);
       });
     }
@@ -308,6 +316,7 @@ export default function AbyssCanvas() {
     animate();
 
     return () => {
+      disposed = true;
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
